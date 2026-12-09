@@ -6,3 +6,5 @@ __pycache__/
 .env.*
 !.env.example
 keys.txt
+daoshen/data/
+daoshen/analysis_daoshen.json
