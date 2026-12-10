@@ -82,11 +82,25 @@ jobs:
         timeout-minutes: 5
         run: python premarket_analysis.py
 
+      - name: Run Daoshen Three-Swords report
+        id: daoshen
+        if: steps.structure.outputs.published == 'true'
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: |
+          python daoshen/fetch_data.py
+          python daoshen/analyze_daoshen.py
+          python daoshen/generate_report.py
+
       - name: Commit and push validated reports
         if: steps.structure.outputs.published == 'true'
         env:
           ORIGINAL_OUTCOME: ${{ steps.original.outcome }}
           PREMARKET_OUTCOME: ${{ steps.premarket.outcome }}
+          DAOSHEN_OUTCOME: ${{ steps.daoshen.outcome }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -102,6 +116,12 @@ jobs:
           else
             git restore -- report_live.html
             echo "::warning::Premarket report failed; retained previous report_live.html"
+          fi
+          if [ "$DAOSHEN_OUTCOME" = "success" ]; then
+            git add report_daoshen.html
+          else
+            git restore -- report_daoshen.html
+            echo "::warning::Daoshen report failed; retained previous report_daoshen.html"
           fi
           if git diff --staged --quiet; then
             echo "No report changes." >> "$GITHUB_STEP_SUMMARY"
