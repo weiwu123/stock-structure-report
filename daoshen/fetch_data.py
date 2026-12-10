@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 TICKERS = [
-    "AAOI", "AAPL", "AMD", "AMZN", "ARM", "AVGO", "CRDO", "CRWD", "CRWV", "CSCO",
+    "AAOI", "AAPL", "AMD", "AMZN", "ANT", "ARM", "AVGO", "CRDO", "CRWD", "CRWV", "CSCO",
     "FIG", "GOOG", "GOOGL", "HPE", "INTC", "IONQ", "MSFT", "MU", "MXL", "NBIS",
     "NET", "NOK", "NOW", "NU", "NVDA", "NVTS", "OKLO", "ONDS", "ORCL", "PLTR",
     "QCOM", "QQQM", "RCAT", "RGTI", "SIMO", "SMH", "SMR", "SNOW", "SOFI", "SOXL",
@@ -129,7 +129,7 @@ def fetch_alpaca_chart(ticker: str, timeframe: str, days_back: int) -> str:
         df = df.loc[mask].reset_index(drop=True)
         dt_utc = dt_utc.loc[mask].reset_index(drop=True)
 
-    if len(df) < 30:
+    if len(df) < 5:
         raise ValueError(f"Alpaca too few bars ({len(df)}) for {ticker} ({timeframe})")
 
     ts_list = [int(t.timestamp()) for t in dt_utc]
@@ -149,7 +149,7 @@ def fetch_yfinance_chart(yahoo_sym: str, rng: str, interval: str) -> str:
     period_map = {"2y": "2y", "6mo": "6mo"}
     t = yf.Ticker(yahoo_sym)
     hist = t.history(period=period_map.get(rng, rng), interval=interval, auto_adjust=True, prepost=False)
-    if hist is None or hist.empty or len(hist) < 20:
+    if hist is None or hist.empty or len(hist) < 5:
         raise ValueError(f"yfinance returned empty for {yahoo_sym} ({rng}/{interval})")
     hist = hist.dropna(subset=["Open", "High", "Low", "Close"])
     idx_utc = hist.index.tz_convert("UTC") if hist.index.tzinfo is not None else hist.index.tz_localize("UTC")

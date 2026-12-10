@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 TICKERS = [
-    "AAOI", "AAPL", "AMD", "AMZN", "ARM", "AVGO", "CRDO", "CRWD", "CRWV", "CSCO",
+    "AAOI", "AAPL", "AMD", "AMZN", "ANT", "ARM", "AVGO", "CRDO", "CRWD", "CRWV", "CSCO",
     "FIG", "GOOG", "GOOGL", "HPE", "INTC", "IONQ", "MSFT", "MU", "MXL", "NBIS",
     "NET", "NOK", "NOW", "NU", "NVDA", "NVTS", "OKLO", "ONDS", "ORCL", "PLTR",
     "QCOM", "QQQM", "RCAT", "RGTI", "SIMO", "SMH", "SMR", "SNOW", "SOFI", "SOXL",
@@ -690,7 +690,8 @@ def evaluate_ticker(ticker: str, df60: pd.DataFrame, df1d: pd.DataFrame) -> dict
 
     close = m60["close"]
     atr60 = m60["atr"]
-    boss_ok = m60["boss"]["code"] in ("bull", "bull_test", "neutral_up")
+    # 新股未滿240根60mK時（boss=na），只要藍綠結構偏多亦可依藍綠戰法判讀
+    boss_ok = m60["boss"]["code"] in ("bull", "bull_test", "neutral_up", "na")
     near_ma20_sup = m60["ma20"] is not None and (-0.6 * atr60 <= close - m60["ma20"] <= 1.1 * atr60)
     near_ma60_sup = m60["ma60"] is not None and (-0.6 * atr60 <= close - m60["ma60"] <= 1.2 * atr60)
     near_ma5_sup = m60["ma5"] is not None and (-0.3 * atr60 <= close - m60["ma5"] <= 0.6 * atr60)
@@ -769,8 +770,8 @@ def evaluate_ticker(ticker: str, df60: pd.DataFrame, df1d: pd.DataFrame) -> dict
         stat_key = "bias_high"
         priority = 16
         tags.append("bias_hi")
-    elif m60["dual_slope"]["code"] == "both_up" and m60["boss"]["code"] in ("bull", "neutral_up"):
-        primary_tag = "三刀多排・雙正" if m60["align"] == "三刀多排" else "多方雙正斜率"
+    elif m60["dual_slope"]["code"] == "both_up" and m60["boss"]["code"] in ("bull", "neutral_up", "na"):
+        primary_tag = "三刀多排・雙正" if m60["align"] == "三刀多排" else ("藍綠雙正（新股）" if m60["boss"]["code"] == "na" else "多方雙正斜率")
         tag_cls = "bull"
         bucket = "bull_entry"
         attention = True
@@ -816,8 +817,8 @@ def evaluate_ticker(ticker: str, df60: pd.DataFrame, df1d: pd.DataFrame) -> dict
         stat_key = "bias_low"
         priority = 24
         tags.append("bias_lo")
-    elif m60["dual_slope"]["code"] == "both_down" and m60["boss"]["code"] in ("bear", "neutral_down"):
-        primary_tag = "三刀空排・雙負" if m60["align"] == "三刀空排" else "空方雙負斜率"
+    elif m60["dual_slope"]["code"] == "both_down" and m60["boss"]["code"] in ("bear", "neutral_down", "na"):
+        primary_tag = "三刀空排・雙負" if m60["align"] == "三刀空排" else ("藍綠雙負（新股）" if m60["boss"]["code"] == "na" else "空方雙負斜率")
         tag_cls = "bear"
         bucket = "bear_pressure"
         attention = bool(m60["dual_slope"]["just_flipped"] or div60["type"] == "bull")
