@@ -238,9 +238,11 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
     </div>
     <div class="cfg-foot">
       <button id="btnSaveCfg" class="act-btn primary">儲存並立即抓最新價</button>
+      <button id="btnCopySync" class="act-btn">📱 複製手機一鍵匯入連結</button>
       <button id="btnCloseCfg" class="act-btn">收合</button>
       <button id="btnClearCfg" class="act-btn" style="color:#fca5a5">清除本機金鑰</button>
-      <span class="spacer">🔒 安全提醒：建議使用 Alpaca Paper（模擬帳戶）Key 抓市場報價；金鑰不會傳給 GitHub 或第三方。</span>
+      <span id="syncCopiedMsg" class="good" style="font-size:11.5px"></span>
+      <span class="spacer">🔒 只要設定一次就會永久記在本機瀏覽器（非無痕模式），不用每次重輸入。</span>
     </div>
   </div>
 
@@ -364,6 +366,28 @@ function saveCfg(c){
   localStorage.setItem(CFG_KEY, JSON.stringify(c));
 }
 let CFG = loadCfg();
+
+// Auto-import keys from client-side URL hash (#setup=base64json) and immediately wipe hash from address bar
+(function importFromHash(){
+  try{
+    const h = window.location.hash || "";
+    if(!h.startsWith("#setup=")) return;
+    const rawB64 = decodeURIComponent(h.slice(7));
+    const jsonStr = atob(rawB64.replace(/-/g, "+").replace(/_/g, "/"));
+    const obj = JSON.parse(jsonStr);
+    if(obj && (obj.alpKey || obj.finnKey)){
+      CFG = Object.assign(loadCfg(), {
+        alpKey: String(obj.alpKey || "").trim(),
+        alpSec: String(obj.alpSec || "").trim(),
+        alpFeed: String(obj.alpFeed || "iex").trim(),
+        finnKey: String(obj.finnKey || "").trim(),
+        pollMs: Number(obj.pollMs ?? 5000)
+      });
+      saveCfg(CFG);
+    }
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }catch(e){}
+})();
 
 function nySessionInfo(){
   const now = new Date();
@@ -1004,6 +1028,27 @@ document.getElementById("btnClearCfg").onclick = () => {
   syncCfgInputs();
   restartPolling();
   render();
+};
+document.getElementById("btnCopySync").onclick = async () => {
+  const c = {
+    alpKey: document.getElementById("cfgAlpKey").value.trim(),
+    alpSec: document.getElementById("cfgAlpSec").value.trim(),
+    alpFeed: document.getElementById("cfgAlpFeed").value || "iex",
+    finnKey: document.getElementById("cfgFinnKey").value.trim(),
+    pollMs: Number(document.getElementById("cfgPoll").value || 5000)
+  };
+  if(!c.alpKey && !c.finnKey){
+    document.getElementById("syncCopiedMsg").textContent = "請先填入至少一組金鑰";
+    return;
+  }
+  const b64 = btoa(JSON.stringify(c)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const link = `${window.location.origin}${window.location.pathname}#setup=${b64}`;
+  try{
+    await navigator.clipboard.writeText(link);
+    document.getElementById("syncCopiedMsg").textContent = "✓ 已複製！傳到手機點一次就自動存好（用完記得刪除該訊息）";
+  }catch(e){
+    prompt("複製此連結到手機點一次即可自動匯入：", link);
+  }
 };
 document.getElementById("btnRefresh").onclick = () => { LAST_FEED_ERR = ""; pollQuotesOnce(); };
 document.getElementById("btnPause").onclick = () => {
