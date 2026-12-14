@@ -118,9 +118,9 @@ jobs:
             echo "::warning::Premarket report failed; retained previous report_live.html"
           fi
           if [ "$DAOSHEN_OUTCOME" = "success" ]; then
-            git add report_daoshen.html
+            git add report_daoshen.html daoshen_data.json
           else
-            git restore -- report_daoshen.html
+            git restore -- report_daoshen.html daoshen_data.json
             echo "::warning::Daoshen report failed; retained previous report_daoshen.html"
           fi
           if git diff --staged --quiet; then

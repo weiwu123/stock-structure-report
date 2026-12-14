@@ -523,9 +523,12 @@ def build_trade_plan(
             "stop_text": f"跌破 {stop:.2f}（關鍵K低點）停損出",
             "target_text": f"目標1 {t1:.2f}（減碼）／目標2 {t2:.2f}",
             "rr_text": f"1 : {rr1:.1f} ~ {rr2:.1f}",
+            "entry_low": e_lo,
+            "entry_high": e_hi,
             "chart_entry": entry_ref,
             "chart_stop": stop,
             "chart_target": t1,
+            "target2": t2,
             "entry_lbl": f"進 {entry_ref:.2f}",
             "stop_lbl": f"損 {stop:.2f}",
             "target_lbl": f"標 {t1:.2f}",
@@ -547,9 +550,12 @@ def build_trade_plan(
             "stop_text": f"持股破5MA {trail_5:.2f} 減碼；破 {hard_exit:.2f} 全出",
             "target_text": f"續攻先看 {r2(swing_high):.2f}／延伸 {t_ext:.2f}（逢高落袋）",
             "rr_text": "追高不利（等回測）",
+            "entry_low": pull_lo,
+            "entry_high": pull_hi,
             "chart_entry": pull_lo,
             "chart_stop": trail_5,
             "chart_target": t_ext,
+            "hard_exit": hard_exit,
             "entry_lbl": f"等回測 {pull_lo:.2f}",
             "stop_lbl": f"移停 {trail_5:.2f}",
             "target_lbl": f"壓力 {t_ext:.2f}",
@@ -575,9 +581,12 @@ def build_trade_plan(
                 "stop_text": f"跌破 {stop:.2f}（失守小藍/關鍵K）即出",
                 "target_text": f"短打目標 {t1:.2f}／延伸 {t2:.2f}",
                 "rr_text": f"1 : {rr1:.1f}（逆勢控倉）",
+                "entry_low": e_lo,
+                "entry_high": e_hi,
                 "chart_entry": entry_ref,
                 "chart_stop": stop,
                 "chart_target": t1,
+                "target2": t2,
                 "entry_lbl": f"試進 {entry_ref:.2f}",
                 "stop_lbl": f"損 {stop:.2f}",
                 "target_lbl": f"標 {t1:.2f}",
@@ -597,9 +606,12 @@ def build_trade_plan(
                 "stop_text": f"跌破盤底 {stop:.2f} 停損出（未過前不進）",
                 "target_text": f"目標1 {t1:.2f}／目標2 {t2:.2f}",
                 "rr_text": f"1 : {rr1:.1f}（突破後）",
+                "entry_low": trigger,
+                "entry_high": r2(trigger + 0.6 * atr),
                 "chart_entry": trigger,
                 "chart_stop": stop,
                 "chart_target": t1,
+                "target2": t2,
                 "entry_lbl": f"突破進 {trigger:.2f}",
                 "stop_lbl": f"底損 {stop:.2f}",
                 "target_lbl": f"標 {t1:.2f}",
@@ -968,7 +980,44 @@ def main() -> None:
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
 
-    print(f"Analyzed {len(results)}/{len(TICKERS)} tickers -> {out_path}")
+    # Also export compact daoshen_data.json at repo root for Live Dashboard consumption
+    compact_symbols = {}
+    for r in results:
+        compact_symbols[r["ticker"]] = {
+            "ticker": r["ticker"],
+            "price": r["price"],
+            "chg_pct": r["chg_pct"],
+            "vol_ratio": r["vol_ratio"],
+            "last_date": r["last_date"],
+            "last_60m": r["last_60m"],
+            "attention": r["attention"],
+            "priority": r["priority"],
+            "bucket": r["bucket"],
+            "primary_tag": r["primary_tag"],
+            "tag_cls": r["tag_cls"],
+            "resonance": r["resonance"],
+            "m60": r["m60"],
+            "m1d": r["m1d"],
+            "triple": r["triple"],
+            "div60": r["div60"],
+            "plan": r["plan"],
+            "suggestion": r["suggestion"],
+            "hist_stat": r["hist_stat"],
+        }
+    compact_payload = {
+        "schema_version": "daoshen-v2",
+        "generated_tw": now_tw,
+        "trade_date": latest_trade_date,
+        "total": len(TICKERS),
+        "success": len(results),
+        "buckets": BUCKET_META,
+        "symbols": compact_symbols,
+    }
+    compact_path = base_dir.parent / "daoshen_data.json"
+    with open(compact_path, "w", encoding="utf-8") as f:
+        json.dump(compact_payload, f, ensure_ascii=False, separators=(",", ":"))
+
+    print(f"Analyzed {len(results)}/{len(TICKERS)} tickers -> {out_path} & {compact_path}")
     for b in BUCKET_META:
         b_items = [r["ticker"] for r in results if r["bucket"] == b["id"]]
         print(f"  {b['title']} ({len(b_items)}): {', '.join(b_items)}")
