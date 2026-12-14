@@ -79,6 +79,8 @@ a{color:inherit;text-decoration:none}
 
 /* Filter Toolbar */
 .toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;background:var(--p);border:1px solid var(--l);border-radius:10px;margin-bottom:12px}
+.toolbar-pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.toolbar-search{display:flex;align-items:center;gap:8px;margin-left:auto}
 .fbtn{background:var(--p2);color:#c9d1d9;border:1px solid var(--l);border-radius:7px;padding:5px 10px;font-size:12.5px;cursor:pointer}
 .fbtn:hover{border-color:var(--b);color:#fff}
 .fbtn.active{background:#1d4269;border-color:var(--b);color:#fff;font-weight:700}
@@ -118,19 +120,64 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
 .qmini{font-size:10.5px;color:var(--m);margin-top:2px}
 .footer{margin-top:20px;color:#6b7280;font-size:11.5px;line-height:1.6}
 
+/* Compact Mobile Card List (hidden on desktop, replaces tall stacked table on phone) */
+.m-list{display:none}
+.m-card{
+  background:var(--p);border:1px solid var(--l);border-radius:10px;
+  padding:8px 10px;margin-bottom:7px;
+}
+.m-card.row-trigger{border-color:rgba(61,214,140,0.48);background:rgba(16,33,26,0.65)}
+.m-card.row-stop{border-color:rgba(255,107,107,0.48);background:rgba(42,18,22,0.65)}
+.m-top{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.m-sym{font-weight:850;font-size:15px;color:#9ecbff}
+.m-pxwrap{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:5px}
+.m-px{font-size:15px;font-weight:800}
+.m-day{font-size:11.5px;font-weight:600}
+.m-mid{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;margin-bottom:5px}
+.m-sig{font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-mom{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--m)}
+.m-prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.m-pbox{
+  background:#11161f;border:1px solid #242c3a;border-radius:6px;
+  padding:4px 6px;font-size:11px;font-variant-numeric:tabular-nums;min-width:0;
+}
+.m-pbox.hit{border-color:rgba(61,214,140,0.65);background:rgba(61,214,140,0.14)}
+.m-pbox span{display:block;font-size:9.5px;color:var(--m);line-height:1.15}
+.m-pbox b{display:block;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.m-more{margin-top:5px;border-top:1px solid #222a38;padding-top:4px}
+.m-more summary{cursor:pointer;font-size:11px;color:var(--m);list-style:none;display:flex;justify-content:space-between;align-items:center}
+.m-more summary::after{content:"詳情 ▾"}
+.m-more[open] summary::after{content:"收合 ▴"}
+.m-more-body{font-size:11px;color:#c9d1d9;margin-top:5px;line-height:1.5}
+.m-more-body a{color:#9ecbff;text-decoration:underline}
+
 @media(max-width:920px){
   .pulse-grid{grid-template-columns:1fr}
 }
 @media(max-width:768px){
-  .wrap{padding:10px 10px 30px}
-  .head h1{font-size:18px}
+  .wrap{padding:8px 9px 26px}
+  .nav-switch{gap:5px;margin-bottom:7px}
+  .nav-tab,.act-btn{font-size:11.5px;padding:4px 8px}
   .nav-actions{margin-left:0;width:100%}
-  .search-in{margin-left:0;width:100%}
-  #radarTable thead{display:none}
-  #radarTable, #radarTable tbody, #radarTable tr, #radarTable td{display:block;width:100%}
-  #radarTable tr{padding:10px 11px;border-bottom:2px solid #242c3b;background:var(--p)}
-  #radarTable td{border:none;padding:3px 0;text-align:left!important;white-space:normal}
-  #radarTable td[data-lbl]::before{content:attr(data-lbl) "：";color:var(--m);font-size:11px;font-weight:500}
+  .head{margin-bottom:6px}
+  .head h1{font-size:16.5px}
+  .sub{font-size:11px}
+  .status-row{padding:6px 9px;font-size:11px;margin-bottom:7px}
+  .pulse-grid{gap:7px;margin-bottom:8px}
+  .box{padding:7px 9px}
+  .bench{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:5px;padding-bottom:2px}
+  .bench span{flex:0 0 auto;font-size:11px;padding:4px 7px}
+  .thermo-top{font-size:11.5px;margin-bottom:4px}
+  .thermo-note{font-size:10.5px;margin-top:4px}
+  .toolbar{padding:6px 8px;margin-bottom:8px;gap:5px}
+  .toolbar-pills{display:flex;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:5px;width:100%;padding-bottom:2px}
+  .fbtn{flex:0 0 auto;font-size:11.5px;padding:4px 8px;white-space:nowrap}
+  .toolbar-search{display:flex;align-items:center;gap:8px;width:100%;margin-top:2px}
+  .search-in{margin-left:0;flex:1;width:auto;padding:5px 9px;font-size:13px}
+  .sec-title{font-size:13.5px;margin:4px 0 6px}
+  .sec-title small{display:none}
+  .desktop-table-wrap{display:none}
+  .m-list{display:block}
 }
 </style>
 </head>
@@ -221,22 +268,26 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
   </div>
 
   <div class="toolbar">
-    <button class="fbtn focus-btn active" data-f="focus">🎯 焦點候選 ①②③ (<span id="cnt-focus">0</span>)</button>
-    <button class="fbtn" data-f="trigger">⚡ 即時觸發 / 買區 (<span id="cnt-trigger">0</span>)</button>
-    <button class="fbtn" data-f="bull_entry">① 偏多可買 (<span id="cnt-bull_entry">0</span>)</button>
-    <button class="fbtn" data-f="bull_extended">② 噴高勿追 (<span id="cnt-bull_extended">0</span>)</button>
-    <button class="fbtn" data-f="turnaround_watch">③ 盤底轉折 (<span id="cnt-turnaround_watch">0</span>)</button>
-    <button class="fbtn" data-f="bear">④⑤ 空方 / 超跌 (<span id="cnt-bear">0</span>)</button>
-    <button class="fbtn" data-f="all">全部 (<span id="cnt-all">0</span>)</button>
-    <span id="fcount" class="fcount"></span>
-    <input id="q" class="search-in" placeholder="搜尋代號 (如 ANT / IONQ)" autocomplete="off"/>
+    <div class="toolbar-pills">
+      <button class="fbtn focus-btn active" data-f="focus">🎯 焦點 ①②③ (<span id="cnt-focus">0</span>)</button>
+      <button class="fbtn" data-f="trigger">⚡ 觸發/買區 (<span id="cnt-trigger">0</span>)</button>
+      <button class="fbtn" data-f="bull_entry">① 可買 (<span id="cnt-bull_entry">0</span>)</button>
+      <button class="fbtn" data-f="bull_extended">② 勿追 (<span id="cnt-bull_extended">0</span>)</button>
+      <button class="fbtn" data-f="turnaround_watch">③ 盤底 (<span id="cnt-turnaround_watch">0</span>)</button>
+      <button class="fbtn" data-f="bear">④⑤ 空/超跌 (<span id="cnt-bear">0</span>)</button>
+      <button class="fbtn" data-f="all">全部 (<span id="cnt-all">0</span>)</button>
+    </div>
+    <div class="toolbar-search">
+      <span id="fcount" class="fcount"></span>
+      <input id="q" class="search-in" placeholder="搜尋代號 (如 ANT / IONQ)" autocomplete="off"/>
+    </div>
   </div>
 
   <div class="sec-title">
     <span>⚔️ 刀神三刀流・即時進場雷達</span>
     <small>點代號直開 60分K×日K 圖表 · 即時價落入買區自動綠框高亮 · 切換分頁自動省電暫停</small>
   </div>
-  <div class="wraptable">
+  <div class="wraptable desktop-table-wrap">
     <table id="radarTable">
       <thead>
         <tr>
@@ -254,6 +305,7 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
       <tbody id="radarRows"><tr><td colspan="9" class="muted" style="padding:14px">載入刀神資料中…</td></tr></tbody>
     </table>
   </div>
+  <div id="mobileCards" class="m-list"><div class="muted" style="padding:12px">載入刀神資料中…</div></div>
 
   <div class="footer">
     刀神三刀流即時進場雷達（純 GitHub Pages 前端版）· 結構基準每日由 GitHub Actions 自動更新（daoshen_data.json + structure_data.json），即時報價由您的瀏覽器直連 Alpaca / Finnhub API 取得 · 僅供技術分析參考，非投資建議。
@@ -739,8 +791,57 @@ function render(){
 
   if(!list.length){
     document.getElementById("radarRows").innerHTML = '<tr><td colspan="9" class="muted" style="padding:14px">目前篩選條件下無符合標的，可切換「全部」查看 54 檔。</td></tr>';
+    document.getElementById("mobileCards").innerHTML = '<div class="muted" style="padding:12px">目前篩選條件下無符合標的，可切換「全部」查看 54 檔。</div>';
     return;
   }
+
+  // Remember which mobile detail drawers are open so 5s refresh doesn't collapse them
+  const openDetails = new Set(
+    Array.from(document.querySelectorAll("#mobileCards details[open]")).map(el => el.dataset.ticker)
+  );
+
+  document.getElementById("mobileCards").innerHTML = list.map(x => {
+    const t = x.d.ticker;
+    const st = STRUCT[t] || {};
+    const f = freshnessLabel(x.l.tradeTs);
+    const dayVal = x.hasLive ? x.l.dayPct : x.d.chg_pct;
+    const rowCls = (x.cls === "bad" && x.trigger) ? "row-stop" : ((x.inZone || x.trigger) ? "row-trigger" : "");
+    const eRange = (x.eLo != null && x.eHi != null) ? `${fmt(x.eLo, x.eLo>=100?1:2)}–${fmt(x.eHi, x.eHi>=100?1:2)}` : (x.cIn != null ? fmt(x.cIn) : "—");
+    const stopTxt = x.cStop != null ? `${fmt(x.cStop, x.cStop>=100?1:2)}${x.distStop!=null?` (${fmtPct(x.distStop,0)})`:""}` : "—";
+    const tgtTxt = x.cTgt != null ? `${fmt(x.cTgt, x.cTgt>=100?1:2)}${x.liveRR!=null?` 1:${x.liveRR.toFixed(1)}`:""}` : "—";
+    const momTxt = x.m5 != null ? `<span class="${pc(x.m5)}">5m ${fmtPct(x.m5,1)}</span>` : `<span class="${f.cls}">${esc(f.text)}</span>`;
+    const isOpen = openDetails.has(t) ? " open" : "";
+
+    return `<div class="m-card ${rowCls}">
+      <div class="m-top">
+        <a class="m-sym" href="report_daoshen.html#ticker-${encodeURIComponent(t)}">${esc(t)}</a>
+        <span class="btag ${esc(x.d.bucket)}">${esc(BUCKET_SHORT[x.d.bucket]||x.d.bucket)}</span>
+        <div class="m-pxwrap">
+          <span class="m-px">${fmt(x.px)}</span>
+          ${dayVal != null ? `<span class="m-day ${pc(dayVal)}">${fmtPct(dayVal,1)}</span>` : ""}
+        </div>
+      </div>
+      <div class="m-mid">
+        <span class="m-sig ${esc(x.cls)}">${esc(x.sig)}</span>
+        <span class="m-mom">${momTxt}</span>
+      </div>
+      <div class="m-prices">
+        <div class="m-pbox ${x.inZone?"hit":""}"><span>🟢 進場區${x.inZone?" ✓":""}</span><b class="${x.inZone?"good":""}">${esc(eRange)}</b></div>
+        <div class="m-pbox"><span>🔴 停損防守</span><b class="bad">${esc(stopTxt)}</b></div>
+        <div class="m-pbox"><span>🟡 目標 / R:R</span><b class="warn">${esc(tgtTxt)}</b></div>
+      </div>
+      <details class="m-more" data-ticker="${esc(t)}"${isOpen}>
+        <summary><span>${esc(x.act)}</span></summary>
+        <div class="m-more-body">
+          <div><b>60m：</b>${esc(BOSS_SHORT[x.boss60]||"—")} · ${esc(DUAL_SHORT[x.dual60]||"—")} · 小藍 ${fmt(x.ma20)} (${fmtPct(x.distMa20)}) · ${esc(BOSS1D_SHORT[x.boss1d]||"—")}</div>
+          <div><b>策略：</b>${esc(x.entryText)}</div>
+          ${st.support!=null?`<div><b>Fib對照：</b>支撐 ${fmt(st.support)} ／ 壓力 ${fmt(st.resistance)} ／ MA200 ${fmt(st.ma200)}</div>`:""}
+          ${x.div60 && !x.div60.includes("無明顯") ? `<div class="warn">${esc(x.div60)}</div>` : ""}
+          <div style="margin-top:4px"><a href="report_daoshen.html#ticker-${encodeURIComponent(t)}">📈 查看 ${esc(t)} 60分K×日K 完整圖表 →</a></div>
+        </div>
+      </details>
+    </div>`;
+  }).join("");
 
   document.getElementById("radarRows").innerHTML = list.map(x => {
     const t = x.d.ticker;
