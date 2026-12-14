@@ -651,7 +651,8 @@ tr.suggest td {{
 <body>
 <nav class="nav-switch" aria-label="報表切換">
   <a class="nav-tab" href="report_charts.html">📊 結構分析 · Fib20/60</a>
-  <span class="nav-tab current">⚔️ 刀神三刀流（目前頁面）</span>
+  <span class="nav-tab current">⚔️ 刀神 K 線圖表</span>
+  <a class="nav-tab" href="live_daoshen.html">📡 刀神即時雷達（免VPN）</a>
 </nav>
 <div class="status-bar">
   <span>資料交易日：{html.escape(data['trade_date'])}｜成功 {data['success']}/{data['total']}</span>

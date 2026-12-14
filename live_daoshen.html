@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>刀神三刀流 · 即時進場雷達（免VPN）</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0d1117;--p:#151b23;--p2:#1d2430;--l:#2c3442;--t:#e6edf3;--m:#8b949e;
+  --g:#3dd68c;--r:#ff6b6b;--y:#f0c14b;--b:#58a6ff;--pu:#d2a8ff;--or:#fb923c;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft JhengHei",sans-serif;line-height:1.42}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1720px;margin:auto;padding:12px 14px 40px}
+
+/* Top Nav Switcher */
+.nav-switch{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px;align-items:center}
+.nav-tab{font-size:12.5px;padding:5px 11px;border-radius:8px;border:1px solid var(--l);background:var(--p);color:#c9d1d9}
+.nav-tab:hover{background:var(--p2);color:#fff}
+.nav-tab.current{background:#122a40;border-color:var(--b);color:var(--b);font-weight:700}
+.nav-actions{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.act-btn{font-size:12.5px;padding:5px 11px;border-radius:8px;border:1px solid var(--l);background:var(--p2);color:#e6edf3;cursor:pointer}
+.act-btn:hover{border-color:var(--b);color:#fff}
+.act-btn.primary{background:#1d4269;border-color:var(--b);font-weight:700}
+.act-btn.warn-btn{background:#332611;border-color:var(--y);color:#fde68a;font-weight:700}
+
+/* Header */
+.head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline;margin-bottom:8px}
+.head h1{margin:0;font-size:20px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.badge{font-size:11px;padding:2px 8px;border-radius:6px;background:#132b20;color:var(--g);border:1px solid #1e5c3a;font-weight:700}
+.sub{color:var(--m);font-size:12px}
+
+/* Setup Banner (shown when no API key is configured) */
+.setup-banner{
+  background:linear-gradient(90deg, rgba(29,66,105,0.45), rgba(43,33,20,0.45));
+  border:1px solid #3b5978;border-radius:10px;padding:10px 13px;margin-bottom:10px;
+  display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:12.5px;
+}
+.setup-banner.hidden{display:none}
+
+/* Settings Drawer */
+.cfg-drawer{
+  background:#121822;border:1px solid #3a4c66;border-radius:10px;padding:13px 14px;margin-bottom:12px;
+}
+.cfg-drawer.hidden{display:none}
+.cfg-drawer h3{margin:0 0 8px;font-size:14px;color:#9ecbff}
+.cfg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:9px}
+.cfg-field label{display:block;font-size:11.5px;color:var(--m);margin-bottom:3px}
+.cfg-field input,.cfg-field select{
+  width:100%;background:var(--bg);color:var(--t);border:1px solid var(--l);
+  border-radius:7px;padding:7px 9px;font-size:13px;
+}
+.cfg-field input:focus,.cfg-field select:focus{outline:none;border-color:var(--b)}
+.cfg-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:11.5px;color:var(--m)}
+.cfg-foot .spacer{margin-left:auto}
+
+/* Status & Pulse */
+.status-row{
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;
+  padding:8px 12px;background:var(--p);border:1px solid var(--l);border-radius:10px;
+  font-size:12px;margin-bottom:10px;
+}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle;background:#6b7280}
+.dot.live{background:var(--g);box-shadow:0 0 6px var(--g)}
+.dot.warn{background:var(--y)}
+.dot.err{background:var(--r)}
+
+.pulse-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+.box{background:var(--p);border:1px solid var(--l);border-radius:10px;padding:10px 12px}
+.bench{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.bench span{background:var(--p2);border:1px solid var(--l);padding:5px 9px;border-radius:8px;font-size:12px;font-variant-numeric:tabular-nums}
+.thermo-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:12.5px;margin-bottom:6px}
+.thermo-bar{height:8px;border-radius:99px;overflow:hidden;display:flex;background:#222}
+.thermo-bull{background:linear-gradient(90deg,#16a34a,#3dd68c)}
+.thermo-bear{background:linear-gradient(90deg,#dc2626,#ff6b6b)}
+.thermo-note{font-size:11.5px;color:var(--m);margin-top:6px}
+
+/* Filter Toolbar */
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;background:var(--p);border:1px solid var(--l);border-radius:10px;margin-bottom:12px}
+.fbtn{background:var(--p2);color:#c9d1d9;border:1px solid var(--l);border-radius:7px;padding:5px 10px;font-size:12.5px;cursor:pointer}
+.fbtn:hover{border-color:var(--b);color:#fff}
+.fbtn.active{background:#1d4269;border-color:var(--b);color:#fff;font-weight:700}
+.fbtn.focus-btn.active{background:#2c2214;border-color:var(--or);color:#ffd29d}
+.search-in{margin-left:auto;background:var(--bg);color:var(--t);border:1px solid var(--l);border-radius:7px;padding:6px 10px;font-size:13px;width:165px}
+.search-in:focus{outline:none;border-color:var(--b)}
+.fcount{font-size:12px;color:var(--m)}
+
+/* Utilities */
+.good{color:var(--g)}.bad{color:var(--r)}.warn{color:var(--y)}.blue{color:var(--b)}.purple{color:var(--pu)}.muted{color:var(--m)}
+
+/* Main Table */
+.sec-title{font-weight:800;font-size:15px;margin:8px 0 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.sec-title small{font-weight:400;font-size:12px;color:var(--m)}
+.wraptable{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--l);border-radius:10px;background:var(--p)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:7px 8px;border-bottom:1px solid #222936;text-align:left;vertical-align:middle}
+th{background:var(--p2);color:#9aa6b4;font-weight:600;font-size:11.5px;white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr:hover td{background:#1a2230}
+tr.row-trigger td{background:rgba(61,214,140,0.06)}
+tr.row-stop td{background:rgba(255,107,107,0.08)}
+
+.sym-link{font-weight:850;font-size:14px;color:#9ecbff}
+.sym-link:hover{text-decoration:underline;color:#fff}
+.btag{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:5px;font-weight:600;margin-top:2px;white-space:nowrap}
+.btag.bull_entry{background:#0d3d1a;color:#3dd68c}
+.btag.bull_extended{background:#3d3010;color:#f0c14b}
+.btag.turnaround_watch{background:#2e1a4a;color:#d2a8ff}
+.btag.bear_pressure{background:#4a1515;color:#ff6b6b}
+.btag.bear_oversold{background:#231936;color:#a5b4fc}
+.btag.chop_wait{background:#252a33;color:#9aa0a6}
+
+.zone-hit{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(61,214,140,0.18);border:1px solid rgba(61,214,140,0.55);color:#86efac;font-weight:700}
+.sig-main{font-weight:750;font-size:12.5px}
+.sig-sub{font-size:11px;color:var(--m);margin-top:2px}
+.qmini{font-size:10.5px;color:var(--m);margin-top:2px}
+.footer{margin-top:20px;color:#6b7280;font-size:11.5px;line-height:1.6}
+
+@media(max-width:920px){
+  .pulse-grid{grid-template-columns:1fr}
+}
+@media(max-width:768px){
+  .wrap{padding:10px 10px 30px}
+  .head h1{font-size:18px}
+  .nav-actions{margin-left:0;width:100%}
+  .search-in{margin-left:0;width:100%}
+  #radarTable thead{display:none}
+  #radarTable, #radarTable tbody, #radarTable tr, #radarTable td{display:block;width:100%}
+  #radarTable tr{padding:10px 11px;border-bottom:2px solid #242c3b;background:var(--p)}
+  #radarTable td{border:none;padding:3px 0;text-align:left!important;white-space:normal}
+  #radarTable td[data-lbl]::before{content:attr(data-lbl) "：";color:var(--m);font-size:11px;font-weight:500}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="nav-switch" aria-label="報表切換">
+    <a class="nav-tab" href="report_charts.html">📊 Fib20/60 結構</a>
+    <a class="nav-tab" href="report_daoshen.html">⚔️ 刀神 K 線圖表</a>
+    <span class="nav-tab current">📡 刀神即時雷達</span>
+    <div class="nav-actions">
+      <button id="btnRefresh" class="act-btn">🔄 立即更新</button>
+      <button id="btnPause" class="act-btn">⏸ 暫停</button>
+      <button id="btnCfg" class="act-btn primary">⚙️ 金鑰設定</button>
+    </div>
+  </nav>
+
+  <div class="head">
+    <h1>📡 刀神三刀流 · 即時進場雷達 <span class="badge">免VPN · 瀏覽器直連</span></h1>
+    <div id="sub" class="sub">載入結構資料中…</div>
+  </div>
+
+  <div id="setupBanner" class="setup-banner hidden">
+    <div>🔑 <b>尚未設定即時報價金鑰</b>：目前顯示最近收盤價。貼上一次你的 <b>Alpaca Key（建議，含夜盤/盤前/正常盤）</b> 或 <b>Finnhub Key</b>，就會自動即時跳動更新！（金鑰只存在你這支手機／瀏覽器本機，不會上傳 GitHub）</div>
+    <button id="btnOpenCfgBanner" class="act-btn warn-btn">立即設定金鑰</button>
+  </div>
+
+  <div id="cfgDrawer" class="cfg-drawer hidden">
+    <h3>⚙️ 即時報價金鑰設定（僅存於本機瀏覽器 localStorage）</h3>
+    <div class="cfg-grid">
+      <div class="cfg-field">
+        <label for="cfgAlpKey">Alpaca API Key ID（推薦：支援夜盤／盤前／正常盤／盤後）</label>
+        <input id="cfgAlpKey" type="password" placeholder="PK..." autocomplete="off"/>
+      </div>
+      <div class="cfg-field">
+        <label for="cfgAlpSec">Alpaca Secret Key</label>
+        <input id="cfgAlpSec" type="password" placeholder="貼上 Alpaca Secret" autocomplete="off"/>
+      </div>
+      <div class="cfg-field">
+        <label for="cfgAlpFeed">Alpaca Feed（免費方案請維持 iex）</label>
+        <select id="cfgAlpFeed">
+          <option value="iex">iex（免費／Paper 推薦）</option>
+          <option value="sip">sip（付費全市場方案）</option>
+        </select>
+      </div>
+      <div class="cfg-field">
+        <label for="cfgFinnKey">Finnhub API Key（選填：可作為備援或正常盤 WebSocket）</label>
+        <input id="cfgFinnKey" type="password" placeholder="選填 Finnhub Token" autocomplete="off"/>
+      </div>
+      <div class="cfg-field">
+        <label for="cfgPoll">自動更新間隔</label>
+        <select id="cfgPoll">
+          <option value="3000">每 3 秒</option>
+          <option value="5000" selected>每 5 秒（推薦省電）</option>
+          <option value="10000">每 10 秒</option>
+          <option value="0">只在我按「立即更新」時更新</option>
+        </select>
+      </div>
+    </div>
+    <div class="cfg-foot">
+      <button id="btnSaveCfg" class="act-btn primary">儲存並立即抓最新價</button>
+      <button id="btnCloseCfg" class="act-btn">收合</button>
+      <button id="btnClearCfg" class="act-btn" style="color:#fca5a5">清除本機金鑰</button>
+      <span class="spacer">🔒 安全提醒：建議使用 Alpaca Paper（模擬帳戶）Key 抓市場報價；金鑰不會傳給 GitHub 或第三方。</span>
+    </div>
+  </div>
+
+  <div class="status-row">
+    <span id="statusText"><span class="dot"></span>初始化中…</span>
+    <span id="lastUpdateText" class="muted">尚未更新報價</span>
+  </div>
+
+  <div class="pulse-grid">
+    <div class="box">
+      <div style="font-size:12px;color:var(--m);margin-bottom:6px">大盤基準（即時／5m 動能）</div>
+      <div id="bench" class="bench"><span class="muted">等待報價連線…</span></div>
+    </div>
+    <div class="box">
+      <div class="thermo-top">
+        <b>🌡️ 刀神 60m 盤面溫度計</b>
+        <span id="thermoStats" class="muted">載入中…</span>
+      </div>
+      <div class="thermo-bar">
+        <div id="thermoBull" class="thermo-bull" style="width:50%"></div>
+        <div id="thermoBear" class="thermo-bear" style="width:50%"></div>
+      </div>
+      <div id="thermoNote" class="thermo-note">讀取 daoshen_data.json 中…</div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="fbtn focus-btn active" data-f="focus">🎯 焦點候選 ①②③ (<span id="cnt-focus">0</span>)</button>
+    <button class="fbtn" data-f="trigger">⚡ 即時觸發 / 買區 (<span id="cnt-trigger">0</span>)</button>
+    <button class="fbtn" data-f="bull_entry">① 偏多可買 (<span id="cnt-bull_entry">0</span>)</button>
+    <button class="fbtn" data-f="bull_extended">② 噴高勿追 (<span id="cnt-bull_extended">0</span>)</button>
+    <button class="fbtn" data-f="turnaround_watch">③ 盤底轉折 (<span id="cnt-turnaround_watch">0</span>)</button>
+    <button class="fbtn" data-f="bear">④⑤ 空方 / 超跌 (<span id="cnt-bear">0</span>)</button>
+    <button class="fbtn" data-f="all">全部 (<span id="cnt-all">0</span>)</button>
+    <span id="fcount" class="fcount"></span>
+    <input id="q" class="search-in" placeholder="搜尋代號 (如 ANT / IONQ)" autocomplete="off"/>
+  </div>
+
+  <div class="sec-title">
+    <span>⚔️ 刀神三刀流・即時進場雷達</span>
+    <small>點代號直開 60分K×日K 圖表 · 即時價落入買區自動綠框高亮 · 切換分頁自動省電暫停</small>
+  </div>
+  <div class="wraptable">
+    <table id="radarTable">
+      <thead>
+        <tr>
+          <th>代號 / 刀神分類</th>
+          <th class="num">即時價 / 日漲跌</th>
+          <th>即時行動訊號</th>
+          <th>60m 大魔王 / 雙斜率</th>
+          <th>🟢 進場／觸發區</th>
+          <th class="num">🔴 停損防守</th>
+          <th class="num">🟡 目標 / 即時R:R</th>
+          <th class="num">盤中動能 (5m / Q / S)</th>
+          <th>Fib 支撐 / 壓力對照</th>
+        </tr>
+      </thead>
+      <tbody id="radarRows"><tr><td colspan="9" class="muted" style="padding:14px">載入刀神資料中…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    刀神三刀流即時進場雷達（純 GitHub Pages 前端版）· 結構基準每日由 GitHub Actions 自動更新（daoshen_data.json + structure_data.json），即時報價由您的瀏覽器直連 Alpaca / Finnhub API 取得 · 僅供技術分析參考，非投資建議。
+  </div>
+</div>
+
+<script>
+const CFG_KEY = "daoshen_live_cfg_v1";
+const BENCHMARKS = ["QQQ", "SPY", "SMH"];
+
+const BUCKET_SHORT = {
+  bull_entry: "① 偏多可買",
+  bull_extended: "② 噴高勿追",
+  turnaround_watch: "③ 盤底轉折",
+  bear_pressure: "④ 空方死叉",
+  bear_oversold: "⑤ 負乖離超跌",
+  chop_wait: "⑥ 糾結整理"
+};
+const BOSS_SHORT = {
+  bull: "多方↑", bull_test: "回測大魔王↑", bear: "空方↓",
+  bear_rebound: "逆勢站上↓", neutral_up: "走平偏多→", neutral_down: "走平偏空→", na: "新股(無240)"
+};
+const DUAL_SHORT = {
+  both_up: "雙正↑↑", both_down: "雙負↓↓", short_up: "藍揚綠緩", pullback: "藍彎綠撐", mixed: "糾結→"
+};
+const BOSS1D_SHORT = {
+  bull: "日多↑", bull_test: "日回測", bear: "日空↓",
+  bear_rebound: "日站上", neutral_up: "日偏多", neutral_down: "日偏空", na: "日不足"
+};
+
+let DAOSHEN = null;
+let STRUCT = {};
+let LIVE = {};       // ticker -> {price, prevClose, dayPct, bid, ask, tradeTs, feed, m5}
+let HIST = {};       // ticker -> [{ts, p}]
+let ACTIVE_FILTER = "focus";
+let PAUSED = false;
+let POLL_TIMER = null;
+let BARS_TIMER = null;
+let FINN_WS = null;
+let FINN_CONNECTED = false;
+let LAST_FEED_ERR = "";
+
+const fmt = (v, d=2) => (v==null || !Number.isFinite(Number(v))) ? "—" : Number(v).toFixed(d);
+const fmtPct = (v, d=1) => (v==null || !Number.isFinite(Number(v))) ? "—" : (Number(v)>=0?"+":"") + Number(v).toFixed(d) + "%";
+const esc = s => String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+const pc = v => v==null ? "muted" : Number(v)>0 ? "good" : Number(v)<0 ? "bad" : "muted";
+
+function loadCfg(){
+  try{
+    const raw = localStorage.getItem(CFG_KEY);
+    if(raw) return Object.assign({alpKey:"", alpSec:"", alpFeed:"iex", finnKey:"", pollMs:5000}, JSON.parse(raw));
+  }catch(e){}
+  return {alpKey:"", alpSec:"", alpFeed:"iex", finnKey:"", pollMs:5000};
+}
+function saveCfg(c){
+  localStorage.setItem(CFG_KEY, JSON.stringify(c));
+}
+let CFG = loadCfg();
+
+function nySessionInfo(){
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false
+  }).formatToParts(now);
+  const get = t => (parts.find(p => p.type === t) || {}).value;
+  const wd = get("weekday");
+  const hh = Number(get("hour")) % 24;
+  const mm = Number(get("minute"));
+  const mins = hh * 60 + mm;
+  if (wd === "Sat" || (wd === "Sun" && mins < 20*60)) return {code:"CLOSED", zh:"休市"};
+  if (mins >= 570 && mins < 960) return {code:"RTH", zh:"正常盤"};
+  if (mins >= 240 && mins < 570) return {code:"PRE", zh:"盤前"};
+  if (mins >= 960 && mins < 1200) return {code:"AFTER", zh:"盤後"};
+  return {code:"OVERNIGHT", zh:"夜盤"};
+}
+
+function recordPrice(sym, p, tsSec){
+  if(p==null || !Number.isFinite(p) || p<=0) return;
+  if(!HIST[sym]) HIST[sym] = [];
+  const arr = HIST[sym];
+  if(!arr.length || tsSec - arr[arr.length-1].ts >= 10){
+    arr.push({ts: tsSec, p});
+    const cutoff = tsSec - 1200;
+    while(arr.length > 1 && arr[0].ts < cutoff) arr.shift();
+  }
+}
+
+function computeM5(sym, curPrice, nowSec){
+  const arr = HIST[sym];
+  if(!arr || arr.length < 2 || curPrice == null) return null;
+  const target = nowSec - 300;
+  let ref = null;
+  for(let i = arr.length - 1; i >= 0; i--){
+    if(arr[i].ts <= target){ ref = arr[i]; break; }
+  }
+  if(!ref && (nowSec - arr[0].ts) >= 90) ref = arr[0];
+  if(!ref || !ref.p) return null;
+  return ((curPrice / ref.p) - 1) * 100.0;
+}
+
+function allEquitySymbols(){
+  const set = new Set(BENCHMARKS);
+  if(DAOSHEN && DAOSHEN.symbols){
+    for(const t of Object.keys(DAOSHEN.symbols)){
+      if(t !== "VIX") set.add(t);
+    }
+  }
+  return Array.from(set);
+}
+
+// -------- Alpaca Batch Snapshot + 1Min Bars (CORS enabled) --------
+async function fetchAlpacaSnapshots(){
+  if(!CFG.alpKey || !CFG.alpSec) return false;
+  const syms = allEquitySymbols();
+  if(!syms.length) return false;
+  const sess = nySessionInfo().code;
+  const url = `https://data.alpaca.markets/v2/stocks/snapshots?symbols=${encodeURIComponent(syms.join(","))}&feed=${encodeURIComponent(CFG.alpFeed||"iex")}`;
+  const resp = await fetch(url, {
+    headers: {
+      "APCA-API-KEY-ID": CFG.alpKey,
+      "APCA-API-SECRET-KEY": CFG.alpSec
+    }
+  });
+  if(!resp.ok){
+    const txt = await resp.text().catch(()=>"");
+    throw new Error(`Alpaca HTTP ${resp.status} ${txt.slice(0,80)}`);
+  }
+  const data = await resp.json();
+  const nowSec = Date.now() / 1000;
+
+  for(const [sym, snap] of Object.entries(data || {})){
+    if(!snap) continue;
+    const lt = snap.latestTrade || {};
+    const lq = snap.latestQuote || {};
+    const db = snap.dailyBar || {};
+    const pdb = snap.prevDailyBar || {};
+
+    const tradeP = Number(lt.p);
+    const tradeTs = lt.t ? Date.parse(lt.t)/1000 : null;
+    const bid = Number(lq.bp), ask = Number(lq.ap);
+    const quoteTs = lq.t ? Date.parse(lq.t)/1000 : null;
+    const hasBA = Number.isFinite(bid) && Number.isFinite(ask) && bid > 0 && ask >= bid;
+    const spreadPct = hasBA ? ((ask - bid) / ((ask + bid) / 2)) * 100 : null;
+
+    let price = Number.isFinite(tradeP) && tradeP > 0 ? tradeP : (Number(db.c) || null);
+    let ts = tradeTs || nowSec;
+    let feed = `Alpaca-${(CFG.alpFeed||"iex").toUpperCase()}`;
+
+    // In extended/overnight hours, prefer fresh tight bid/ask midpoint if trade is older
+    if(sess !== "RTH" && hasBA && spreadPct !== null && spreadPct <= 0.65){
+      const quoteNewer = quoteTs && (!tradeTs || quoteTs > tradeTs + 10);
+      if(quoteNewer || price == null){
+        price = (bid + ask) / 2;
+        ts = quoteTs || nowSec;
+        feed = `Alpaca-${nySessionInfo().zh}參考`;
+      }
+    }
+
+    const prevClose = Number(pdb.c) || (DAOSHEN?.symbols?.[sym]?.price) || null;
+    const dayPct = (price && prevClose) ? ((price / prevClose) - 1) * 100 : null;
+
+    recordPrice(sym, price, ts);
+    const m5 = computeM5(sym, price, nowSec);
+    LIVE[sym] = {
+      price, prevClose, dayPct,
+      bid: hasBA ? bid : null,
+      ask: hasBA ? ask : null,
+      spreadPct,
+      tradeTs: ts,
+      feed,
+      m5
+    };
+  }
+  LAST_FEED_ERR = "";
+  return true;
+}
+
+async function fetchAlpacaRecentBars(){
+  if(!CFG.alpKey || !CFG.alpSec) return;
+  const syms = allEquitySymbols();
+  if(!syms.length) return;
+  const startIso = new Date(Date.now() - 20 * 60 * 1000).toISOString();
+  const url = `https://data.alpaca.markets/v2/stocks/bars?symbols=${encodeURIComponent(syms.join(","))}&timeframe=1Min&start=${encodeURIComponent(startIso)}&limit=1000&feed=${encodeURIComponent(CFG.alpFeed||"iex")}`;
+  try{
+    const resp = await fetch(url, {
+      headers: {
+        "APCA-API-KEY-ID": CFG.alpKey,
+        "APCA-API-SECRET-KEY": CFG.alpSec
+      }
+    });
+    if(!resp.ok) return;
+    const data = await resp.json();
+    const barsMap = data.bars || {};
+    const nowSec = Date.now() / 1000;
+    for(const [sym, bars] of Object.entries(barsMap)){
+      if(!Array.isArray(bars) || !bars.length) continue;
+      HIST[sym] = bars.map(b => ({ts: Date.parse(b.t)/1000, p: Number(b.c)})).filter(x => Number.isFinite(x.p));
+      if(LIVE[sym] && LIVE[sym].price != null){
+        LIVE[sym].m5 = computeM5(sym, LIVE[sym].price, nowSec);
+      }
+    }
+  }catch(e){}
+}
+
+// -------- Finnhub WebSocket + REST Fallback --------
+function stopFinnhubWS(){
+  if(FINN_WS){ try{ FINN_WS.close(); }catch(e){} FINN_WS = null; }
+  FINN_CONNECTED = false;
+}
+
+function startFinnhubWS(){
+  stopFinnhubWS();
+  if(!CFG.finnKey) return;
+  try{
+    const ws = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(CFG.finnKey)}`);
+    FINN_WS = ws;
+    ws.onopen = () => {
+      FINN_CONNECTED = true;
+      // Prioritize benchmarks + focus tickers (Finnhub free tier allows up to 50 symbols)
+      const prio = [...BENCHMARKS];
+      if(DAOSHEN && DAOSHEN.symbols){
+        const list = Object.values(DAOSHEN.symbols)
+          .filter(x => x.ticker !== "VIX")
+          .sort((a,b) => (a.priority - b.priority));
+        for(const x of list){ if(!prio.includes(x.ticker)) prio.push(x.ticker); }
+      }
+      for(const sym of prio.slice(0, 48)){
+        ws.send(JSON.stringify({type:"subscribe", symbol:sym}));
+      }
+      updateStatusUI();
+    };
+    ws.onmessage = ev => {
+      try{
+        const msg = JSON.parse(ev.data);
+        if(msg.type !== "trade" || !Array.isArray(msg.data)) return;
+        const nowSec = Date.now() / 1000;
+        let touched = false;
+        for(const tr of msg.data){
+          const sym = tr.s, p = Number(tr.p), ts = Number(tr.t)/1000;
+          if(!sym || !Number.isFinite(p) || p <= 0) continue;
+          const prev = LIVE[sym] || {};
+          const prevClose = prev.prevClose || DAOSHEN?.symbols?.[sym]?.price || null;
+          recordPrice(sym, p, ts);
+          LIVE[sym] = {
+            ...prev,
+            price: p,
+            prevClose,
+            dayPct: prevClose ? ((p / prevClose) - 1) * 100 : prev.dayPct,
+            tradeTs: ts,
+            feed: "Finnhub-WS",
+            m5: computeM5(sym, p, nowSec)
+          };
+          touched = true;
+        }
+        if(touched && !PAUSED) render();
+      }catch(e){}
+    };
+    ws.onclose = () => { FINN_CONNECTED = false; updateStatusUI(); };
+    ws.onerror = () => { FINN_CONNECTED = false; };
+  }catch(e){}
+}
+
+async function fetchFinnhubRestFallback(){
+  if(!CFG.finnKey || (CFG.alpKey && CFG.alpSec)) return false;
+  // Prioritize benchmarks + focus ①②③ stocks to stay well under Finnhub 60 req/min limit
+  const targets = [...BENCHMARKS];
+  if(DAOSHEN && DAOSHEN.symbols){
+    for(const x of Object.values(DAOSHEN.symbols)){
+      if(["bull_entry","bull_extended","turnaround_watch"].includes(x.bucket) && !targets.includes(x.ticker)){
+        targets.push(x.ticker);
+      }
+    }
+  }
+  const nowSec = Date.now() / 1000;
+  for(const sym of targets.slice(0, 28)){
+    try{
+      const r = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(sym)}&token=${encodeURIComponent(CFG.finnKey)}`);
+      if(!r.ok) continue;
+      const q = await r.json();
+      if(q && Number(q.c) > 0){
+        const p = Number(q.c), pcVal = Number(q.pc) || null;
+        const ts = Number(q.t) || nowSec;
+        recordPrice(sym, p, nowSec);
+        LIVE[sym] = {
+          ...(LIVE[sym]||{}),
+          price: p,
+          prevClose: pcVal,
+          dayPct: q.dp != null ? Number(q.dp) : (pcVal ? ((p/pcVal)-1)*100 : null),
+          tradeTs: ts,
+          feed: "Finnhub-REST",
+          m5: computeM5(sym, p, nowSec)
+        };
+      }
+    }catch(e){}
+  }
+  LAST_FEED_ERR = "";
+  return true;
+}
+
+// -------- Daoshen Live Signal Evaluation --------
+function evaluateLiveRow(d){
+  const t = d.ticker;
+  const l = LIVE[t] || {};
+  const sess = nySessionInfo();
+  const isRth = sess.code === "RTH";
+  const px = l.price != null ? l.price : d.price;
+  const hasLive = l.price != null;
+
+  const plan = d.plan || {};
+  const m60 = d.m60 || {};
+  const m1d = d.m1d || {};
+  const ma20 = m60.ma20;
+  const eLo = plan.entry_low, eHi = plan.entry_high;
+  const cIn = plan.chart_entry, cStop = plan.chart_stop, cTgt = plan.chart_target;
+  const hardExit = plan.hard_exit || cStop;
+
+  const m5 = l.m5 ?? null;
+  const qM5 = LIVE["QQQ"]?.m5 ?? null;
+  const sM5 = LIVE["SMH"]?.m5 ?? null;
+  const rq = (m5 != null && qM5 != null) ? (m5 - qM5) : null;
+  const rs = (m5 != null && sM5 != null) ? (m5 - sM5) : null;
+  const relOk = (rq != null && rq >= 0) || (rs != null && rs >= 0);
+  const momUp = m5 != null && m5 >= 0.12;
+
+  const distMa20 = (px && ma20) ? ((px / ma20) - 1) * 100 : null;
+  const distStop = (px && cStop) ? ((cStop / px) - 1) * 100 : null;
+  const liveRR = (px && cStop && cTgt && px > cStop && cTgt > px) ? ((cTgt - px) / (px - cStop)) : null;
+  const inZone = (px != null && eLo != null && eHi != null) && (px >= eLo * 0.996 && px <= eHi * 1.004);
+
+  let sig="觀察", cls="muted", act="等待", prio=20, trigger=false;
+  const b = d.bucket;
+
+  if(t === "VIX"){
+    sig="📊 恐慌指數參考"; cls="muted"; act="對照大盤情緒"; prio=5;
+  } else if(px == null){
+    sig="無報價"; cls="muted"; act="等待報價"; prio=0;
+  } else if(b === "bull_entry"){
+    if(cStop != null && px < cStop){
+      sig="🔴 跌破關鍵K防守"; cls="bad"; act="結構失效・不接"; prio=96; trigger=true;
+    } else if(inZone){
+      trigger=true;
+      if(isRth && momUp && relOk){ sig="🟢 買區確認・可進場"; cls="good"; act="5m轉強＋相對強・可分批"; prio=100; }
+      else if(isRth && momUp){ sig="🟢 進買區・止跌可試"; cls="good"; act="5m翻正・小倉試多"; prio=95; }
+      else if(isRth){ sig="🔵 已進買區・等止跌"; cls="blue"; act="價格到位・等5m轉正進"; prio=90; }
+      else { sig=`🔵 ${sess.zh}回測買區`; cls="blue"; act=`${sess.zh}流動性低・等正盤或小試`; prio=88; }
+    } else if(eHi != null && px > eHi){
+      const ext = ((px / eHi) - 1) * 100;
+      if(ext <= 2.5){ sig="🟢 站穩買區上緣"; cls="good"; act="不追高・回踩買區再接"; prio=78; }
+      else { sig="🟡 偏離買區過遠"; cls="warn"; act=`已高於買區 +${ext.toFixed(1)}%・勿追`; prio=66; }
+    } else {
+      sig="🔵 逼近防守下緣"; cls="blue"; act="近停損位・守住再看反彈"; prio=84; trigger=true;
+    }
+  } else if(b === "bull_extended"){
+    if(hardExit != null && px < hardExit){ sig="🔴 跌破小藍出場線"; cls="bad"; act="持股全出・轉弱觀望"; prio=76; trigger=true; }
+    else if(eHi != null && px <= eHi){ sig="🟢 已拉回小藍區"; cls="good"; act="乖離收斂・可轉入買點觀察"; prio=89; trigger=true; }
+    else if(cStop != null && px < cStop){ sig="🟡 跌破5MA移停線"; cls="warn"; act="持股先減碼・空手續等小藍"; prio=72; }
+    else { sig="🟡 正乖離仍大・勿追"; cls="warn"; act="持股沿5MA續抱・空手等拉回"; prio=60; }
+  } else if(b === "turnaround_watch"){
+    if(cStop != null && px < cStop){ sig="🔴 跌破盤底防守"; cls="bad"; act="轉折失敗・不接"; prio=74; }
+    else if(cIn != null && px >= cIn && (d.primary_tag||"").includes("三顧茅廬")){
+      trigger=true;
+      if(isRth){ sig="⚡ 突破觸發價"; cls="good"; act="站穩小藍・可小倉切入"; prio=92; }
+      else { sig=`⚡ ${sess.zh}觸及觸發價`; cls="blue"; act="等正盤帶量站穩再進"; prio=85; }
+    } else if(inZone){
+      trigger=true; sig="🔵 試單區（逆勢控倉）"; cls="blue"; act="大魔王未翻多・僅限小倉"; prio=80;
+    } else { sig="⚪ 盤底蓄勢中"; cls="muted"; act="未站穩觸發價前先觀望"; prio=54; }
+  } else if(b === "bear_pressure"){
+    if(cStop != null && px >= cStop){ sig="⚡ 站回壓力上緣"; cls="blue"; act="空方壓力遭突破・留意翻多"; prio=68; trigger=true; }
+    else { sig="⛔ 空方大魔王壓制"; cls="bad"; act="多單觀望・空方留意彈壓"; prio=25; }
+  } else if(b === "bear_oversold"){
+    if(cStop != null && px < cStop){ sig="🔴 持續破底・禁接刀"; cls="bad"; act="切忌攤平接刀"; prio=30; }
+    else if(cIn != null && px >= cIn){ sig="🟣 站回5MA止跌觀察"; cls="warn"; act="短線反彈先看小藍壓力"; prio=58; }
+    else { sig="🟣 負乖離超跌"; cls="muted"; act="勿追空・等站回5MA止跌"; prio=28; }
+  } else {
+    if(cIn != null && px >= cIn){ sig="⚡ 突破整理上緣"; cls="blue"; act="留意帶量翻強"; prio=65; trigger=true; }
+    else if(cStop != null && px <= cStop){ sig="🔴 跌破整理下緣"; cls="bad"; act="轉弱警戒・觀望"; prio=32; }
+    else { sig="⚪ 均線糾結整理"; cls="muted"; act="沒方向不動手"; prio=20; }
+  }
+
+  return {
+    d, l, px, hasLive, m5, rq, rs,
+    distMa20, distStop, liveRR, inZone,
+    sig, cls, act, prio, trigger,
+    boss60: m60.boss?.code || "na",
+    dual60: m60.dual_slope?.code || "mixed",
+    boss1d: m1d.boss?.code || "na",
+    ma20, eLo, eHi, cIn, cStop, cTgt,
+    entryText: plan.entry_text || "—",
+    rrText: plan.rr_text || "—",
+    div60: d.div60?.text || ""
+  };
+}
+
+function freshnessLabel(ts){
+  if(!ts) return {text:"收盤參考", cls:"muted"};
+  const age = Math.max(0, Date.now()/1000 - ts);
+  if(age < 25) return {text:`${Math.floor(age)}s前`, cls:"good"};
+  if(age < 120) return {text:`${Math.floor(age)}s前`, cls:"warn"};
+  if(age < 3600) return {text:`${Math.floor(age/60)}m前`, cls:"warn"};
+  return {text:`${Math.floor(age/3600)}h前`, cls:"muted"};
+}
+
+function updateStatusUI(){
+  const sess = nySessionInfo();
+  const hasAlp = !!(CFG.alpKey && CFG.alpSec);
+  const hasFinn = !!CFG.finnKey;
+  document.getElementById("setupBanner").classList.toggle("hidden", hasAlp || hasFinn);
+
+  let dotCls = "";
+  let parts = [`美股 <b>${sess.zh}</b>`];
+  if(LAST_FEED_ERR){
+    dotCls = "err";
+    parts.push(`<span class="bad">${esc(LAST_FEED_ERR)}</span>`);
+  } else if(PAUSED){
+    dotCls = "warn";
+    parts.push(`<span class="warn">已暫停自動更新</span>`);
+  } else if(hasAlp){
+    dotCls = "live";
+    parts.push(`<span class="good">Alpaca 即時連線中 (${(CFG.alpFeed||"iex").toUpperCase()})</span>`);
+  } else if(hasFinn){
+    dotCls = FINN_CONNECTED ? "live" : "warn";
+    parts.push(FINN_CONNECTED ? `<span class="good">Finnhub WS 連線中</span>` : `<span class="warn">Finnhub REST 模式</span>`);
+  } else {
+    dotCls = "warn";
+    parts.push(`<span class="warn">收盤參考模式（尚未設定報價金鑰）</span>`);
+  }
+  document.getElementById("statusText").innerHTML = `<span class="dot ${dotCls}"></span>` + parts.join(" ｜ ");
+}
+
+function render(){
+  updateStatusUI();
+  if(!DAOSHEN || !DAOSHEN.symbols) return;
+
+  // Benchmarks
+  document.getElementById("bench").innerHTML = BENCHMARKS.map(t => {
+    const z = LIVE[t] || {};
+    const f = freshnessLabel(z.tradeTs);
+    return `<span><b>${t}</b> ${fmt(z.price)} <i class="${pc(z.dayPct)}">${fmtPct(z.dayPct,2)}</i> · 5m <i class="${pc(z.m5)}">${fmtPct(z.m5,2)}</i> · <i class="${f.cls}">${esc(f.text)}</i></span>`;
+  }).join("");
+
+  // Evaluate all rows
+  const evaluated = Object.values(DAOSHEN.symbols).map(evaluateLiveRow);
+
+  // Thermometer
+  const eq = evaluated.filter(x => x.d.ticker !== "VIX");
+  const bull = eq.filter(x => ["bull","bull_test","neutral_up"].includes(x.boss60)).length;
+  const bear = eq.length - bull;
+  const bp = eq.length ? Math.round(bull / eq.length * 100) : 0;
+  const dp = 100 - bp;
+  document.getElementById("thermoBull").style.width = bp + "%";
+  document.getElementById("thermoBear").style.width = dp + "%";
+  document.getElementById("thermoStats").innerHTML = `<b class="good">多方大魔王 ${bull} (${bp}%)</b> vs <b class="bad">空方大魔王 ${bear} (${dp}%)</b>`;
+  document.getElementById("thermoNote").textContent = `刀神基準日：${DAOSHEN.trade_date}（${DAOSHEN.generated_tw}）｜` +
+    (dp >= 65 ? "空方大魔王佔多數：聚焦類別 ① 偏多買點，勿逆勢接刀。" : bp >= 60 ? "多方大魔王佔優勢：順勢回測買點勝率較高。" : "多空交戰期：優先挑盤中相對強勢股。");
+
+  // Counts
+  const cnts = {focus:0, trigger:0, bull_entry:0, bull_extended:0, turnaround_watch:0, bear:0, all:evaluated.length};
+  for(const x of evaluated){
+    const b = x.d.bucket;
+    if(["bull_entry","bull_extended","turnaround_watch"].includes(b)) cnts.focus++;
+    if(x.trigger) cnts.trigger++;
+    if(cnts[b] != null) cnts[b]++;
+    if(["bear_pressure","bear_oversold"].includes(b)) cnts.bear++;
+  }
+  for(const [k,v] of Object.entries(cnts)){
+    const el = document.getElementById("cnt-" + k);
+    if(el) el.textContent = v;
+  }
+
+  const q = document.getElementById("q").value.trim().toUpperCase();
+  let list = evaluated.filter(x => {
+    if(q && !x.d.ticker.toUpperCase().includes(q)) return false;
+    const b = x.d.bucket;
+    if(ACTIVE_FILTER === "focus") return ["bull_entry","bull_extended","turnaround_watch"].includes(b);
+    if(ACTIVE_FILTER === "trigger") return x.trigger;
+    if(ACTIVE_FILTER === "bear") return ["bear_pressure","bear_oversold"].includes(b);
+    if(ACTIVE_FILTER === "all") return true;
+    return b === ACTIVE_FILTER;
+  });
+  list.sort((a,b) => (b.prio - a.prio) || a.d.ticker.localeCompare(b.d.ticker));
+  document.getElementById("fcount").textContent = `顯示 ${list.length} / ${evaluated.length} 檔`;
+
+  if(!list.length){
+    document.getElementById("radarRows").innerHTML = '<tr><td colspan="9" class="muted" style="padding:14px">目前篩選條件下無符合標的，可切換「全部」查看 54 檔。</td></tr>';
+    return;
+  }
+
+  document.getElementById("radarRows").innerHTML = list.map(x => {
+    const t = x.d.ticker;
+    const st = STRUCT[t] || {};
+    const f = freshnessLabel(x.l.tradeTs);
+    const spWarn = (x.l.spreadPct != null && x.l.spreadPct > 0.5) ? ` · <span class="warn">價差${x.l.spreadPct.toFixed(1)}%</span>` : "";
+    const qLine = x.hasLive
+      ? `<div class="qmini"><span class="${f.cls}">${esc(f.text)}</span> · ${esc(x.l.feed||"")}${spWarn}</div>`
+      : `<div class="qmini">收盤參考 (${esc(DAOSHEN.trade_date||"")})</div>`;
+
+    const rowCls = (x.cls === "bad" && x.trigger) ? "row-stop" : ((x.inZone || x.trigger) ? "row-trigger" : "");
+    const eRange = (x.eLo != null && x.eHi != null) ? `${fmt(x.eLo)}–${fmt(x.eHi)}` : (x.cIn != null ? fmt(x.cIn) : "—");
+    const eHtml = x.inZone
+      ? `<span class="zone-hit">${esc(eRange)} ✓ 區間內</span><div class="sig-sub">${esc(x.entryText)}</div>`
+      : `<b>${esc(eRange)}</b><div class="sig-sub">${esc(x.entryText)}</div>`;
+
+    const rrTxt = x.liveRR != null ? `即時 1:${x.liveRR.toFixed(1)}` : x.rrText;
+    const supRes = (st.support != null || st.resistance != null)
+      ? `支 <b class="blue">${fmt(st.support)}</b> / 壓 <b class="warn">${fmt(st.resistance)}</b><div class="sig-sub">MA200 ${fmt(st.ma200)} · ${esc(st.signal||"")}</div>`
+      : `<span class="muted">—</span>`;
+
+    const dayVal = x.hasLive ? x.l.dayPct : x.d.chg_pct;
+
+    return `<tr class="${rowCls}">
+      <td data-lbl="代號">
+        <a class="sym-link" href="report_daoshen.html#ticker-${encodeURIComponent(t)}">${esc(t)}</a>
+        <div><span class="btag ${esc(x.d.bucket)}">${esc(BUCKET_SHORT[x.d.bucket]||x.d.bucket)}</span></div>
+        <div class="sig-sub">${esc(x.d.primary_tag||"")}</div>
+      </td>
+      <td class="num" data-lbl="即時價">
+        <b style="font-size:14.5px">${fmt(x.px)}</b>
+        ${dayVal != null ? `<div class="${pc(dayVal)}" style="font-size:11.5px">${fmtPct(dayVal,2)}</div>` : ""}
+        ${qLine}
+      </td>
+      <td data-lbl="即時行動">
+        <div class="sig-main ${esc(x.cls)}">${esc(x.sig)}</div>
+        <div class="sig-sub">${esc(x.act)}</div>
+        ${x.div60 && !x.div60.includes("無明顯") ? `<div class="sig-sub warn">${esc(x.div60)}</div>` : ""}
+      </td>
+      <td data-lbl="60m結構">
+        <div><b>${esc(BOSS_SHORT[x.boss60]||"—")}</b> · ${esc(DUAL_SHORT[x.dual60]||"—")}</div>
+        <div class="sig-sub">小藍 ${fmt(x.ma20)} (${fmtPct(x.distMa20)}) · ${esc(BOSS1D_SHORT[x.boss1d]||"—")}</div>
+      </td>
+      <td data-lbl="🟢 進場區">${eHtml}</td>
+      <td class="num" data-lbl="🔴 停損">
+        <b class="bad">${fmt(x.cStop)}</b>
+        ${x.distStop != null ? `<div class="sig-sub">距現價 ${fmtPct(x.distStop)}</div>` : ""}
+      </td>
+      <td class="num" data-lbl="🟡 目標">
+        <b class="warn">${fmt(x.cTgt)}</b>
+        <div class="sig-sub">${esc(rrTxt)}</div>
+      </td>
+      <td class="num" data-lbl="盤中動能">
+        <span class="${pc(x.m5)}">5m ${fmtPct(x.m5,2)}</span>
+        <div class="sig-sub"><span class="${pc(x.rq)}">Q ${fmtPct(x.rq,2)}</span> · <span class="${pc(x.rs)}">S ${fmtPct(x.rs,2)}</span></div>
+      </td>
+      <td data-lbl="Fib對照">${supRes}</td>
+    </tr>`;
+  }).join("");
+}
+
+async function pollQuotesOnce(){
+  if(!DAOSHEN) return;
+  try{
+    let ok = false;
+    if(CFG.alpKey && CFG.alpSec){
+      ok = await fetchAlpacaSnapshots();
+    } else if(CFG.finnKey){
+      ok = await fetchFinnhubRestFallback();
+    }
+    if(ok){
+      const tStr = new Date().toLocaleTimeString("zh-TW", {hour12:false});
+      document.getElementById("lastUpdateText").textContent = `最新報價更新：${tStr}`;
+    }
+  }catch(err){
+    LAST_FEED_ERR = String(err.message || err);
+  }
+  render();
+}
+
+function restartPolling(){
+  if(POLL_TIMER){ clearInterval(POLL_TIMER); POLL_TIMER = null; }
+  if(BARS_TIMER){ clearInterval(BARS_TIMER); BARS_TIMER = null; }
+  stopFinnhubWS();
+
+  if(PAUSED) { updateStatusUI(); return; }
+  if(CFG.finnKey) startFinnhubWS();
+  if(CFG.alpKey && CFG.alpSec){
+    fetchAlpacaRecentBars().then(render);
+    BARS_TIMER = setInterval(() => {
+      if(!PAUSED && document.visibilityState === "visible") fetchAlpacaRecentBars();
+    }, 60000);
+  }
+  pollQuotesOnce();
+  const ms = Number(CFG.pollMs) || 0;
+  if(ms > 0){
+    POLL_TIMER = setInterval(() => {
+      if(!PAUSED && document.visibilityState === "visible") pollQuotesOnce();
+    }, Math.max(2500, ms));
+  }
+}
+
+async function loadStaticFiles(){
+  try{
+    const [dResp, sResp] = await Promise.all([
+      fetch("daoshen_data.json?_=" + Date.now()),
+      fetch("structure_data.json?_=" + Date.now()).catch(()=>null)
+    ]);
+    if(!dResp.ok) throw new Error("無法讀取 daoshen_data.json");
+    DAOSHEN = await dResp.json();
+    if(sResp && sResp.ok){
+      const sj = await sResp.json();
+      STRUCT = sj.symbols || {};
+    }
+    document.getElementById("sub").textContent = `結構資料日：${DAOSHEN.trade_date}（${DAOSHEN.success}/${DAOSHEN.total} 檔）· 每日自動同步`;
+    render();
+    restartPolling();
+  }catch(err){
+    document.getElementById("radarRows").innerHTML = `<tr><td colspan="9" class="bad" style="padding:14px">載入結構檔失敗：${esc(err)}</td></tr>`;
+  }
+}
+
+// UI Bindings
+function syncCfgInputs(){
+  document.getElementById("cfgAlpKey").value = CFG.alpKey || "";
+  document.getElementById("cfgAlpSec").value = CFG.alpSec || "";
+  document.getElementById("cfgAlpFeed").value = CFG.alpFeed || "iex";
+  document.getElementById("cfgFinnKey").value = CFG.finnKey || "";
+  document.getElementById("cfgPoll").value = String(CFG.pollMs ?? 5000);
+}
+const toggleDrawer = show => {
+  const el = document.getElementById("cfgDrawer");
+  if(show === undefined) el.classList.toggle("hidden");
+  else el.classList.toggle("hidden", !show);
+  if(!el.classList.contains("hidden")) syncCfgInputs();
+};
+
+document.getElementById("btnCfg").onclick = () => toggleDrawer();
+document.getElementById("btnOpenCfgBanner").onclick = () => toggleDrawer(true);
+document.getElementById("btnCloseCfg").onclick = () => toggleDrawer(false);
+document.getElementById("btnSaveCfg").onclick = () => {
+  CFG = {
+    alpKey: document.getElementById("cfgAlpKey").value.trim(),
+    alpSec: document.getElementById("cfgAlpSec").value.trim(),
+    alpFeed: document.getElementById("cfgAlpFeed").value || "iex",
+    finnKey: document.getElementById("cfgFinnKey").value.trim(),
+    pollMs: Number(document.getElementById("cfgPoll").value || 5000)
+  };
+  saveCfg(CFG);
+  LAST_FEED_ERR = "";
+  PAUSED = false;
+  document.getElementById("btnPause").textContent = "⏸ 暫停";
+  toggleDrawer(false);
+  restartPolling();
+};
+document.getElementById("btnClearCfg").onclick = () => {
+  localStorage.removeItem(CFG_KEY);
+  CFG = loadCfg();
+  LIVE = {}; HIST = {}; LAST_FEED_ERR = "";
+  syncCfgInputs();
+  restartPolling();
+  render();
+};
+document.getElementById("btnRefresh").onclick = () => { LAST_FEED_ERR = ""; pollQuotesOnce(); };
+document.getElementById("btnPause").onclick = () => {
+  PAUSED = !PAUSED;
+  document.getElementById("btnPause").textContent = PAUSED ? "▶ 繼續更新" : "⏸ 暫停";
+  if(!PAUSED) pollQuotesOnce();
+  updateStatusUI();
+};
+document.querySelectorAll(".fbtn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".fbtn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ACTIVE_FILTER = btn.dataset.f;
+    render();
+  });
+});
+document.getElementById("q").addEventListener("input", render);
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState === "visible" && !PAUSED && (CFG.alpKey || CFG.finnKey)){
+    pollQuotesOnce();
+  }
+});
+
+loadStaticFiles();
+</script>
+</body>
+</html>
