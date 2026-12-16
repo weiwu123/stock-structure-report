@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "generated_at": "2026-12-16 05:19",
+  "generated_at": "2026-12-16 09:27",
   "timezone": "Asia/Taipei",
   "as_of_date": "2026-12-15",
   "quality": {
@@ -12,7 +12,7 @@
   "symbols": {
     "AAOI": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 32.97,
       "previous_close_date": "2026-12-14",
       "last_close": 31.71,
@@ -64,7 +64,7 @@
     },
     "AAPL": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 332.58,
       "previous_close_date": "2026-12-14",
       "last_close": 327.665,
@@ -84,7 +84,7 @@
       "narrow": false,
       "bb_position": "觸及下軌",
       "ma20": 347.89099999999996,
-      "ma200": 309.20210000000003,
+      "ma200": 309.2021,
       "ma20_slope": "下彎",
       "ma200_slope": "上揚",
       "fib20": {
@@ -116,7 +116,7 @@
     },
     "AMD": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 408.61,
       "previous_close_date": "2026-12-14",
       "last_close": 415.785,
@@ -168,7 +168,7 @@
     },
     "AMZN": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 253.33,
       "previous_close_date": "2026-12-14",
       "last_close": 250.92,
@@ -220,7 +220,7 @@
     },
     "ANET": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 189.21,
       "previous_close_date": "2026-12-14",
       "last_close": 190.445,
@@ -240,7 +240,7 @@
       "narrow": true,
       "bb_position": "中軌附近",
       "ma20": 186.6335,
-      "ma200": 172.68794999999997,
+      "ma200": 172.68795000000003,
       "ma20_slope": "上揚",
       "ma200_slope": "上揚",
       "fib20": {
@@ -272,7 +272,7 @@
     },
     "ARM": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 151.885,
       "previous_close_date": "2026-12-14",
       "last_close": 156.355,
@@ -291,7 +291,7 @@
       "near_resistance": false,
       "narrow": false,
       "bb_position": "偏下軌",
-      "ma20": 165.91899999999998,
+      "ma20": 165.919,
       "ma200": 237.527075,
       "ma20_slope": "下彎",
       "ma200_slope": "上揚",
@@ -324,7 +324,7 @@
     },
     "AVGO": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 348.225,
       "previous_close_date": "2026-12-14",
       "last_close": 349.88,
@@ -376,7 +376,7 @@
     },
     "CRDO": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 83.7,
       "previous_close_date": "2026-12-14",
       "last_close": 84.39,
@@ -428,7 +428,7 @@
     },
     "CRWD": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 227.395,
       "previous_close_date": "2026-12-14",
       "last_close": 231.75,
@@ -447,8 +447,8 @@
       "near_resistance": true,
       "narrow": false,
       "bb_position": "中軌附近",
-      "ma20": 234.79299999999998,
-      "ma200": 187.12530000000004,
+      "ma20": 234.79300000000003,
+      "ma200": 187.12529999999998,
       "ma20_slope": "上揚",
       "ma200_slope": "上揚",
       "fib20": {
@@ -532,7 +532,7 @@
     },
     "CSCO": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 119.01,
       "previous_close_date": "2026-12-14",
       "last_close": 118.43,
@@ -584,7 +584,7 @@
     },
     "DELL": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 298.7,
       "previous_close_date": "2026-12-14",
       "last_close": 298.11,
@@ -604,7 +604,7 @@
       "narrow": false,
       "bb_position": "偏下軌",
       "ma20": 324.87575000000004,
-      "ma200": 363.887275,
+      "ma200": 363.88727499999993,
       "ma20_slope": "下彎",
       "ma200_slope": "上揚",
       "fib20": {
@@ -688,7 +688,7 @@
     },
     "GOOG": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 263.01,
       "previous_close_date": "2026-12-14",
       "last_close": 259.03,
@@ -707,7 +707,7 @@
       "near_resistance": false,
       "narrow": false,
       "bb_position": "偏下軌",
-      "ma20": 276.58849999999995,
+      "ma20": 276.5885,
       "ma200": 331.67730000000006,
       "ma20_slope": "下彎",
       "ma200_slope": "走平",
@@ -740,7 +740,7 @@
     },
     "GOOGL": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 266.6,
       "previous_close_date": "2026-12-14",
       "last_close": 262.49,
@@ -792,7 +792,7 @@
     },
     "HPE": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 41.435,
       "previous_close_date": "2026-12-14",
       "last_close": 42.64,
@@ -844,7 +844,7 @@
     },
     "IBM": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 270.78,
       "previous_close_date": "2026-12-14",
       "last_close": 265.73,
@@ -864,7 +864,7 @@
       "narrow": false,
       "bb_position": "中軌附近",
       "ma20": 254.31124999999997,
-      "ma200": 242.39525,
+      "ma200": 242.39524999999998,
       "ma20_slope": "上揚",
       "ma200_slope": "走平",
       "fib20": {
@@ -896,7 +896,7 @@
     },
     "INTC": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 51.825,
       "previous_close_date": "2026-12-14",
       "last_close": 51.32,
@@ -948,7 +948,7 @@
     },
     "IONQ": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 28.415,
       "previous_close_date": "2026-12-14",
       "last_close": 29.78,
@@ -1000,7 +1000,7 @@
     },
     "MRVL": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 147.5,
       "previous_close_date": "2026-12-14",
       "last_close": 149.28,
@@ -1052,7 +1052,7 @@
     },
     "MSFT": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 428.23,
       "previous_close_date": "2026-12-14",
       "last_close": 422.34,
@@ -1072,7 +1072,7 @@
       "narrow": false,
       "bb_position": "偏下軌",
       "ma20": 472.44825000000003,
-      "ma200": 447.441975,
+      "ma200": 447.44197499999996,
       "ma20_slope": "下彎",
       "ma200_slope": "上揚",
       "fib20": {
@@ -1104,7 +1104,7 @@
     },
     "MU": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 739.78,
       "previous_close_date": "2026-12-14",
       "last_close": 743.51,
@@ -1156,7 +1156,7 @@
     },
     "MXL": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 42.57,
       "previous_close_date": "2026-12-14",
       "last_close": 43.03,
@@ -1208,7 +1208,7 @@
     },
     "NBIS": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 84.38,
       "previous_close_date": "2026-12-14",
       "last_close": 85.535,
@@ -1260,7 +1260,7 @@
     },
     "NET": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 311.55,
       "previous_close_date": "2026-12-14",
       "last_close": 343.835,
@@ -1279,7 +1279,7 @@
       "near_resistance": false,
       "narrow": false,
       "bb_position": "中軌附近",
-      "ma20": 322.8725,
+      "ma20": 322.87250000000006,
       "ma200": 268.335625,
       "ma20_slope": "上揚",
       "ma200_slope": "上揚",
@@ -1312,7 +1312,7 @@
     },
     "NOK": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 7.495,
       "previous_close_date": "2026-12-14",
       "last_close": 7.45,
@@ -1331,7 +1331,7 @@
       "near_resistance": false,
       "narrow": false,
       "bb_position": "中軌附近",
-      "ma20": 7.65075,
+      "ma20": 7.6507499999999995,
       "ma200": 10.378364999999999,
       "ma20_slope": "下彎",
       "ma200_slope": "走平",
@@ -1364,7 +1364,7 @@
     },
     "NOW": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 78.01,
       "previous_close_date": "2026-12-14",
       "last_close": 77.28,
@@ -1384,7 +1384,7 @@
       "narrow": false,
       "bb_position": "偏下軌",
       "ma20": 86.81075000000001,
-      "ma200": 111.7191,
+      "ma200": 111.71910000000001,
       "ma20_slope": "下彎",
       "ma200_slope": "走平",
       "fib20": {
@@ -1416,7 +1416,7 @@
     },
     "NU": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 12.545,
       "previous_close_date": "2026-12-14",
       "last_close": 12.52,
@@ -1436,7 +1436,7 @@
       "narrow": false,
       "bb_position": "中軌附近",
       "ma20": 12.3005,
-      "ma200": 13.689775,
+      "ma200": 13.689775000000003,
       "ma20_slope": "走平",
       "ma200_slope": "下彎",
       "fib20": {
@@ -1468,7 +1468,7 @@
     },
     "NVDA": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 123.54,
       "previous_close_date": "2026-12-14",
       "last_close": 119.22,
@@ -1520,7 +1520,7 @@
     },
     "NVTS": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 6.64,
       "previous_close_date": "2026-12-14",
       "last_close": 6.67,
@@ -1540,7 +1540,7 @@
       "narrow": false,
       "bb_position": "偏下軌",
       "ma20": 7.29225,
-      "ma200": 13.125900000000001,
+      "ma200": 13.1259,
       "ma20_slope": "下彎",
       "ma200_slope": "走平",
       "fib20": {
@@ -1572,7 +1572,7 @@
     },
     "OKLO": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 18.4,
       "previous_close_date": "2026-12-14",
       "last_close": 18.25,
@@ -1624,7 +1624,7 @@
     },
     "ONDS": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 3.705,
       "previous_close_date": "2026-12-14",
       "last_close": 3.64,
@@ -1676,7 +1676,7 @@
     },
     "ORCL": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 98.56,
       "previous_close_date": "2026-12-14",
       "last_close": 108.38,
@@ -1728,7 +1728,7 @@
     },
     "PLTR": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 175.93,
       "previous_close_date": "2026-12-14",
       "last_close": 177.99,
@@ -1780,7 +1780,7 @@
     },
     "QBTS": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 8.615,
       "previous_close_date": "2026-12-14",
       "last_close": 8.755,
@@ -1832,7 +1832,7 @@
     },
     "QCOM": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 148.5,
       "previous_close_date": "2026-12-14",
       "last_close": 145.95,
@@ -1852,7 +1852,7 @@
       "narrow": false,
       "bb_position": "偏下軌",
       "ma20": 161.08525,
-      "ma200": 170.483525,
+      "ma200": 170.48352500000001,
       "ma20_slope": "下彎",
       "ma200_slope": "走平",
       "fib20": {
@@ -1884,7 +1884,7 @@
     },
     "QQQM": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 260.21,
       "previous_close_date": "2026-12-14",
       "last_close": 257.98,
@@ -1936,7 +1936,7 @@
     },
     "RCAT": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 1.92,
       "previous_close_date": "2026-12-14",
       "last_close": 1.855,
@@ -1956,7 +1956,7 @@
       "narrow": false,
       "bb_position": "偏下軌",
       "ma20": 2.1102499999999997,
-      "ma200": 8.84575,
+      "ma200": 8.845749999999999,
       "ma20_slope": "下彎",
       "ma200_slope": "下彎",
       "fib20": {
@@ -1988,7 +1988,7 @@
     },
     "RGTI": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 9.95,
       "previous_close_date": "2026-12-14",
       "last_close": 10.675,
@@ -2007,8 +2007,8 @@
       "near_resistance": false,
       "narrow": false,
       "bb_position": "中軌附近",
-      "ma20": 9.53025,
-      "ma200": 15.789225000000002,
+      "ma20": 9.530249999999999,
+      "ma200": 15.789224999999998,
       "ma20_slope": "下彎",
       "ma200_slope": "下彎",
       "fib20": {
@@ -2040,7 +2040,7 @@
     },
     "SIMO": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 145.35,
       "previous_close_date": "2026-12-14",
       "last_close": 142.57,
@@ -2092,7 +2092,7 @@
     },
     "SMH": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 414.83,
       "previous_close_date": "2026-12-14",
       "last_close": 409.51,
@@ -2144,7 +2144,7 @@
     },
     "SMR": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 2.775,
       "previous_close_date": "2026-12-14",
       "last_close": 2.715,
@@ -2164,7 +2164,7 @@
       "narrow": false,
       "bb_position": "偏下軌",
       "ma20": 3.407,
-      "ma200": 8.918225000000001,
+      "ma200": 8.918225,
       "ma20_slope": "下彎",
       "ma200_slope": "下彎",
       "fib20": {
@@ -2196,7 +2196,7 @@
     },
     "SNOW": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 278.06,
       "previous_close_date": "2026-12-14",
       "last_close": 281.83,
@@ -2215,7 +2215,7 @@
       "near_resistance": false,
       "narrow": false,
       "bb_position": "中軌附近",
-      "ma20": 280.37575,
+      "ma20": 280.37575000000004,
       "ma200": 254.376075,
       "ma20_slope": "下彎",
       "ma200_slope": "上揚",
@@ -2248,7 +2248,7 @@
     },
     "SOFI": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 12.44,
       "previous_close_date": "2026-12-14",
       "last_close": 12.03,
@@ -2268,7 +2268,7 @@
       "narrow": false,
       "bb_position": "偏下軌",
       "ma20": 13.1595,
-      "ma200": 16.621000000000002,
+      "ma200": 16.621,
       "ma20_slope": "下彎",
       "ma200_slope": "下彎",
       "fib20": {
@@ -2300,7 +2300,7 @@
     },
     "SOXL": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 30.64,
       "previous_close_date": "2026-12-14",
       "last_close": 30.13,
@@ -2404,7 +2404,7 @@
     },
     "TSLA": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 362.41,
       "previous_close_date": "2026-12-14",
       "last_close": 366.19,
@@ -2423,7 +2423,7 @@
       "near_resistance": false,
       "narrow": false,
       "bb_position": "中軌附近",
-      "ma20": 382.0235,
+      "ma20": 382.02349999999996,
       "ma200": 379.41137499999996,
       "ma20_slope": "下彎",
       "ma200_slope": "走平",
@@ -2456,7 +2456,7 @@
     },
     "TSM": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 323.22,
       "previous_close_date": "2026-12-14",
       "last_close": 317.43,
@@ -2475,7 +2475,7 @@
       "near_resistance": false,
       "narrow": false,
       "bb_position": "偏下軌",
-      "ma20": 347.59000000000003,
+      "ma20": 347.59,
       "ma200": 400.1386,
       "ma20_slope": "下彎",
       "ma200_slope": "走平",
@@ -2508,7 +2508,7 @@
     },
     "UUUU": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 5.455,
       "previous_close_date": "2026-12-14",
       "last_close": 5.19,
@@ -2563,14 +2563,14 @@
       "history_rows": 504,
       "previous_close": 24.610000610351562,
       "previous_close_date": "2026-12-14",
-      "last_close": 25.18000030517578,
-      "last_day_change_pct": 2.316130356309154,
+      "last_close": 25.399999618530273,
+      "last_day_change_pct": 3.2100730946199807,
       "data_status": "current",
-      "price": 25.18000030517578,
+      "price": 25.399999618530273,
       "support": 19.889999389648438,
       "resistance": 27.950000762939453,
-      "dist_support_pct": 21.008740474240494,
-      "dist_resistance_pct": 11.000795965813769,
+      "dist_support_pct": 21.69291461273125,
+      "dist_resistance_pct": 10.03937473506439,
       "channel": "上升",
       "event": "中段",
       "breakout": false,
@@ -2579,8 +2579,8 @@
       "near_resistance": false,
       "narrow": false,
       "bb_position": "中軌附近",
-      "ma20": 24.27949991226196,
-      "ma200": 18.927650017738344,
+      "ma20": 24.290499877929687,
+      "ma200": 18.928750014305116,
       "ma20_slope": "上揚",
       "ma200_slope": "上揚",
       "fib20": {
@@ -2612,7 +2612,7 @@
     },
     "VOO": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 641.4,
       "previous_close_date": "2026-12-14",
       "last_close": 632.88,
@@ -2664,7 +2664,7 @@
     },
     "VST": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 127.75,
       "previous_close_date": "2026-12-14",
       "last_close": 129.415,
@@ -2716,7 +2716,7 @@
     },
     "ZS": {
       "as_of_date": "2026-12-15",
-      "history_rows": 521,
+      "history_rows": 520,
       "previous_close": 253.8,
       "previous_close_date": "2026-12-14",
       "last_close": 258.68,
@@ -2736,7 +2736,7 @@
       "narrow": false,
       "bb_position": "中軌附近",
       "ma20": 248.3455,
-      "ma200": 174.558525,
+      "ma200": 174.55852499999997,
       "ma20_slope": "上揚",
       "ma200_slope": "上揚",
       "fib20": {
