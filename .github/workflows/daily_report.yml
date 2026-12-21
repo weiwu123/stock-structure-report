@@ -102,6 +102,13 @@ jobs:
         timeout-minutes: 5
         run: python build_v2_data.py
 
+      - name: Update v1 vs v2 paper-trading ledger (non-blocking)
+        id: paper
+        if: steps.structure.outputs.published == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python paper_trade_sim.py
+
       - name: Commit and push validated reports
         if: steps.structure.outputs.published == 'true'
         env:
@@ -109,6 +116,7 @@ jobs:
           PREMARKET_OUTCOME: ${{ steps.premarket.outcome }}
           DAOSHEN_OUTCOME: ${{ steps.daoshen.outcome }}
           V2EXTRAS_OUTCOME: ${{ steps.v2extras.outcome }}
+          PAPER_OUTCOME: ${{ steps.paper.outcome }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -136,6 +144,12 @@ jobs:
           else
             git restore -- v2_extras.json 2>/dev/null || true
             echo "::warning::v2_extras build failed; retained previous v2_extras.json"
+          fi
+          if [ "$PAPER_OUTCOME" = "success" ] && [ -f paper_trades.json ]; then
+            git add paper_trades.json
+          else
+            git restore -- paper_trades.json 2>/dev/null || true
+            echo "::warning::paper_trade_sim failed; retained previous paper_trades.json"
           fi
           if git diff --staged --quiet; then
             echo "No report changes." >> "$GITHUB_STEP_SUMMARY"

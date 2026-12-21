@@ -1,0 +1,92 @@
+name: Weekly V1 vs V2 Backtest & Paper Audit
+
+on:
+  schedule:
+    # 台灣每週六 10:00（美股週五收盤後）自動重跑 1 年滾動回測與模擬倉週結算
+    - cron: "0 10 * * 6"
+      timezone: "Asia/Taipei"
+  workflow_dispatch:
+
+concurrency:
+  group: weekly-v2-backtest
+  cancel-in-progress: false
+
+jobs:
+  weekly-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install -q pandas numpy yfinance
+
+      - name: Refresh 1-year rolling V1 vs V2 backtest & ablation
+        continue-on-error: true
+        run: python backtest_v1_vs_v2.py
+
+      - name: Refresh V1 vs V2 vs V2.1 daily paper-trading ledger
+        continue-on-error: true
+        run: python paper_trade_sim.py
+
+      - name: Write weekly scoreboard to Job Summary
+        run: |
+          python -c "
+          import json, os, pathlib
+          lines = ['## Weekly V1 vs V2 vs V2.1 Audit (\$12,000 / \$200 / 45%)', '']
+          if pathlib.Path('paper_trades.json').exists():
+              p = json.loads(pathlib.Path('paper_trades.json').read_text(encoding='utf-8'))
+              lines.append(f'### Paper Trading ({p[\"window\"][\"start\"]} ~ {p[\"window\"][\"end\"]})')
+              for k in ('v1', 'v2', 'v2_1'):
+                  a = p.get(k)
+                  if a:
+                      lines.append(f'- **{a[\"label\"]}**: \${a[\"equity\"]:,.2f} ({a[\"total_return_pct\"]:+.2f}%), MDD {a[\"max_drawdown_pct\"]}%, closed {a[\"closed_trades\"]}, open {a[\"open_count\"]}')
+              cf = p.get('counterfactual_intercepts', {})
+              lines.append(f'- **Intercept Audit**: {cf.get(\"verdict\", \"\")} (dodged {cf.get(\"dodged_losers\", 0)} / missed {cf.get(\"missed_winners\", 0)})')
+              lines.append('')
+          if pathlib.Path('backtest_v2_report.json').exists():
+              b = json.loads(pathlib.Path('backtest_v2_report.json').read_text(encoding='utf-8'))
+              lines.append(f'### 1-Year Rolling Backtest ({b[\"window\"][\"start\"]} ~ {b[\"window\"][\"end\"]})')
+              for v in b.get('variants', []):
+                  lines.append(f'- **{v[\"label\"]}**: Ret {v[\"total_return_pct\"]:+.2f}%, MDD {v[\"max_drawdown_pct\"]}%, Sharpe {v[\"sharpe\"]}, PF {v[\"profit_factor\"]}, Win {v[\"win_rate_pct\"]}%')
+          summary = '\n'.join(lines) + '\n'
+          print(summary)
+          out_path = os.environ.get('GITHUB_STEP_SUMMARY')
+          if out_path:
+              with open(out_path, 'a', encoding='utf-8') as f:
+                  f.write(summary)
+          " || true
+
+      - name: Commit and push refreshed simulation reports
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for f in paper_trades.json backtest_v2_report.json; do
+            if [ -f "$f" ]; then git add "$f"; fi
+          done
+          if git diff --staged --quiet; then
+            echo "No simulation report changes."
+            exit 0
+          fi
+          git commit -m "weekly v1/v2 simulation & backtest update $(TZ=Asia/Taipei date +%Y-%m-%d)"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::warning::Unable to push weekly simulation update"

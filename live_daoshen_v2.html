@@ -277,8 +277,29 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
 .m-more-body{font-size:11px;color:#c9d1d9;margin-top:5px;line-height:1.55}
 .m-more-body a{color:#9ecbff;text-decoration:underline;margin-right:10px}
 
+/* Risk ATR-Safe Toggle & Simulation Lab Panel */
+.risk-toggle{display:inline-flex;align-items:center;gap:4px;font-size:11.2px;color:#cbd5e1;cursor:pointer;padding:2px 7px;border-radius:6px;background:var(--p2);border:1px solid var(--l);white-space:nowrap}
+.risk-toggle input{accent-color:var(--g);margin:0}
+.sim-panel{margin-top:14px;background:var(--p);border:1px solid #2e4058;border-radius:11px;padding:10px 12px}
+.sim-panel summary{cursor:pointer;font-weight:800;font-size:13.5px;color:#c7e0ff;list-style:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.sim-panel summary::after{content:"展開 ▾";font-size:11.5px;font-weight:500;color:var(--m)}
+.sim-panel[open] summary::after{content:"收合 ▴"}
+.sim-body{margin-top:10px;display:flex;flex-direction:column;gap:10px}
+.sim-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sim-card{background:var(--p3);border:1px solid var(--l);border-radius:9px;padding:8px 10px;min-width:0}
+.sim-card.lead{border-color:#26734d;background:rgba(14,42,29,0.55)}
+.sim-card .stitle{font-size:11.5px;font-weight:750;color:#cbd5e1;margin-bottom:4px}
+.sim-card .seq{font-size:17px;font-weight:850;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.sim-card .smeta{font-size:11px;color:var(--m);margin-top:3px;line-height:1.45;font-variant-numeric:tabular-nums}
+.sim-cf{background:#121826;border:1px solid #2e3b52;border-radius:8px;padding:7px 10px;font-size:11.5px;line-height:1.5}
+.sim-subtable{width:100%;border-collapse:collapse;font-size:11.5px}
+.sim-subtable th,.sim-subtable td{padding:5px 7px;border-bottom:1px solid #1f2735;white-space:nowrap}
+.sim-subtable th{background:var(--p2);color:#9aa6b4;font-size:10.8px}
+.sim-subtable tr.hi-best td{background:rgba(61,214,140,0.11);font-weight:700}
+
 @media(max-width:980px){
   .v2-top-grid{grid-template-columns:1fr}
+  .sim-grid{grid-template-columns:1fr}
   .risk-summary{margin-left:0;width:100%}
 }
 @media(max-width:768px){
@@ -471,24 +492,27 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
     <div class="risk-inputs">
       <div class="risk-field">
         <label for="inEquity">帳戶($)</label>
-        <input id="inEquity" type="number" min="1000" step="1000" value="30000"/>
+        <input id="inEquity" type="number" min="1000" step="1000" value="12000"/>
       </div>
       <div class="risk-field">
         <label for="inRisk">單筆風險($)</label>
-        <input id="inRisk" type="number" min="10" step="10" value="150"/>
+        <input id="inRisk" type="number" min="10" step="10" value="200"/>
       </div>
       <div class="risk-field">
         <label for="inMaxPct">單檔上限(%)</label>
-        <input id="inMaxPct" class="sm" type="number" min="2" max="100" step="1" value="20"/>
+        <input id="inMaxPct" class="sm" type="number" min="2" max="100" step="1" value="45"/>
       </div>
     </div>
     <div class="risk-presets" aria-label="風險預設">
       <button class="rpre" data-risk="100">$100</button>
       <button class="rpre" data-risk="150">$150</button>
-      <button class="rpre" data-risk="250">$250</button>
-      <button class="rpre" data-risk="500">$500</button>
+      <button class="rpre" data-risk="200">$200</button>
+      <button class="rpre" data-risk="300">$300</button>
     </div>
-    <div id="riskSummary" class="risk-summary">單檔上限 $6,000 · 停損 &lt;0.7×日ATR 自動標記「易被洗」</div>
+    <label class="risk-toggle" title="依 1 年回測實證：把緊停損放寬至至少 1.2×日ATR 並等比縮小股數，可大幅降低盤中洗出場機率">
+      <input id="chkAtrSafe" type="checkbox"/> 🛡️ 1.2×ATR防洗停損
+    </label>
+    <div id="riskSummary" class="risk-summary">單檔上限 $5,400 · 停損 &lt;0.7×日ATR 自動標記「易被洗」</div>
   </section>
 
   <!-- 5. 3-Mode Engine Switcher -->
@@ -528,8 +552,16 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
   </div>
   <div id="mobileCards" class="m-list"><div class="muted" style="padding:12px">載入資料中…</div></div>
 
+  <!-- 6. V1 vs V2 vs V2.1 Paper-Trading & 1-Year Backtest Lab -->
+  <details id="simLab" class="sim-panel" open>
+    <summary>
+      <span>🧪 V1 vs V2 vs V2.1 模擬對戰 ＆ 1年回測實驗室 <span id="simLabBadge" class="muted" style="font-weight:500;font-size:11.5px">($12,000 / $200 / 45%)</span></span>
+    </summary>
+    <div id="simLabBody" class="sim-body"><div class="muted" style="font-size:12px">載入模擬倉與回測數據中…</div></div>
+  </details>
+
   <div class="footer">
-    刀神 × Structure 即時進場雷達 v2（平行升級版，保留舊版 <a href="live_daoshen.html" style="text-decoration:underline;color:#9ecbff">live_daoshen.html</a> 對照）· 資料來源：daoshen_data.json ＋ structure_data.json ＋ v2_extras.json，即時報價直連 Alpaca / Finnhub · 僅供技術參考，非投資建議。
+    刀神 × Structure 即時進場雷達 v2（平行升級版，保留舊版 <a href="live_daoshen.html" style="text-decoration:underline;color:#9ecbff">live_daoshen.html</a> 對照）· 資料來源：daoshen_data.json ＋ structure_data.json ＋ v2_extras.json ＋ paper_trades.json ＋ backtest_v2_report.json · 僅供技術參考，非投資建議。
   </div>
 </div>
 
@@ -537,7 +569,7 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
 // Shared v1 config key so user does NOT need to re-enter Alpaca/Finnhub API keys!
 const CFG_KEY = "daoshen_live_cfg_v1";
 const MODE_KEY = "daoshen_live_v2_mode";
-const RISK_KEY = "daoshen_live_v2_risk";
+const RISK_KEY = "daoshen_live_v2_risk_cfg";
 const BENCHMARKS = ["QQQ", "SPY", "SMH"];
 
 const BUCKET_SHORT = {
@@ -560,6 +592,8 @@ let DAOSHEN = null;
 let STRUCT_META = null;
 let STRUCT = {};
 let EXTRAS = null;
+let PAPER = null;
+let BACKTEST = null;
 let LIVE = {};
 let HIST = {};
 let ACTIVE_MODE = localStorage.getItem(MODE_KEY) || "combined";
@@ -594,9 +628,9 @@ let CFG = loadCfg();
 function loadRiskCfg(){
   try{
     const raw = localStorage.getItem(RISK_KEY);
-    if(raw) return Object.assign({equity:30000, maxRisk:150, maxPosPct:20}, JSON.parse(raw));
+    if(raw) return Object.assign({equity:12000, maxRisk:200, maxPosPct:45, atrSafeStop:false}, JSON.parse(raw));
   }catch(e){}
-  return {equity:30000, maxRisk:150, maxPosPct:20};
+  return {equity:12000, maxRisk:200, maxPosPct:45, atrSafeStop:false};
 }
 function saveRiskCfg(r){ localStorage.setItem(RISK_KEY, JSON.stringify(r)); }
 let RISK = loadRiskCfg();
@@ -880,15 +914,27 @@ function computeLiveRVOL(l, ex, dRaw, sess){
 
 // -------- Fixed-Risk Position Sizing + 0.7x Daily ATR Wash-out Check --------
 function computePositionPlan(px, stopPx, atr14, atrPct){
-  const equity = Math.max(100, Number(RISK.equity) || 30000);
-  const maxRisk = Math.max(1, Number(RISK.maxRisk) || 150);
-  const maxPosPct = Math.max(1, Math.min(100, Number(RISK.maxPosPct) || 20));
+  const equity = Math.max(100, Number(RISK.equity) || 12000);
+  const maxRisk = Math.max(1, Number(RISK.maxRisk) || 200);
+  const maxPosPct = Math.max(1, Math.min(100, Number(RISK.maxPosPct) || 45));
   const maxPosAmt = equity * (maxPosPct / 100);
 
   if(px == null || stopPx == null || px <= 0 || stopPx <= 0 || px <= stopPx){
-    return { valid:false, shares:0, amt:0, pct:0, stopDistPct:null, atrMult:null, washWarn:false, capped:false };
+    return { valid:false, shares:0, amt:0, pct:0, stopDistPct:null, atrMult:null, washWarn:false, capped:false, widened:false, effStop:stopPx };
   }
-  const riskPerShare = px - stopPx;
+  const origRiskPerShare = px - stopPx;
+  let origAtrMult = null;
+  if(atr14 != null && atr14 > 0) origAtrMult = origRiskPerShare / atr14;
+  else if(atrPct != null && atrPct > 0) origAtrMult = ((origRiskPerShare / px) * 100) / atrPct;
+
+  let effStop = stopPx;
+  let widened = false;
+  if(RISK.atrSafeStop && atr14 != null && atr14 > 0 && origRiskPerShare < 1.2 * atr14){
+    effStop = Math.max(0.01, px - 1.2 * atr14);
+    widened = true;
+  }
+
+  const riskPerShare = px - effStop;
   const stopDistPct = (riskPerShare / px) * 100;
   const rawShares = Math.floor(maxRisk / riskPerShare);
   const capShares = Math.floor(maxPosAmt / px);
@@ -900,9 +946,9 @@ function computePositionPlan(px, stopPx, atr14, atrPct){
   let atrMult = null;
   if(atr14 != null && atr14 > 0) atrMult = riskPerShare / atr14;
   else if(atrPct != null && atrPct > 0) atrMult = stopDistPct / atrPct;
-  const washWarn = atrMult != null && atrMult < 0.7;
+  const washWarn = !widened && origAtrMult != null && origAtrMult < 0.7;
 
-  return { valid:true, shares, amt, pct, stopDistPct, atrMult, washWarn, capped, actualRisk: shares * riskPerShare };
+  return { valid:true, shares, amt, pct, stopDistPct, atrMult, washWarn, capped, widened, effStop, actualRisk: shares * riskPerShare };
 }
 
 // -------- Engine 1: Structure Entry Evaluation --------
@@ -1422,15 +1468,16 @@ function renderSectorStrip(allRows){
 
 // -------- Render Risk Bar Summary --------
 function renderRiskBarUI(){
-  const eq = Math.max(100, Number(RISK.equity) || 30000);
-  const rk = Math.max(1, Number(RISK.maxRisk) || 150);
-  const mp = Math.max(1, Math.min(100, Number(RISK.maxPosPct) || 20));
+  const eq = Math.max(100, Number(RISK.equity) || 12000);
+  const rk = Math.max(1, Number(RISK.maxRisk) || 200);
+  const mp = Math.max(1, Math.min(100, Number(RISK.maxPosPct) || 45));
   const rkPct = (rk / eq) * 100;
   const maxAmt = eq * (mp / 100);
   const recLev = EXTRAS?.thermometer?.recommended_max_leverage;
   const levHint = recLev ? ` · 建議總曝險 ≤ ${fmtMoney(eq * recLev)} (${recLev}x)` : "";
+  const atrMode = RISK.atrSafeStop ? " · 已啟用 1.2×ATR防洗停損" : " · 停損<0.7×日ATR標記易被洗";
   document.getElementById("riskSummary").textContent =
-    `單筆風險 ${rkPct.toFixed(2)}% · 單檔上限 ${fmtMoney(maxAmt)}${levHint} · 停損<0.7×日ATR標記易被洗`;
+    `單筆風險 ${rkPct.toFixed(2)}% · 單檔上限 ${fmtMoney(maxAmt)}${levHint}${atrMode}`;
 
   document.querySelectorAll(".rpre").forEach(btn => {
     btn.classList.toggle("active", Number(btn.dataset.risk) === rk);
@@ -1519,9 +1566,11 @@ function posCellHtml(r){
   const p = r.pos;
   if(!p.valid) return `<span class="muted">—</span>`;
   const atrTxt = p.atrMult != null ? `${p.atrMult.toFixed(2)}×ATR` : (r.atrPct != null ? `ATR ${r.atrPct.toFixed(1)}%` : "");
-  const washTag = p.washWarn
-    ? `<span class="btag wash" title="停損距離僅 ${p.atrMult.toFixed(2)} 倍日ATR (<0.7×)，盤中正常波動極易洗出場">⚠️&lt;0.7ATR易洗</span>`
-    : `<span class="muted">${atrTxt}</span>`;
+  const washTag = p.widened
+    ? `<span class="btag sync" title="已自動放寬停損至 ${fmt(p.effStop)} (1.2×ATR) 並等比縮股維持風險不變">🛡️改損${fmtSmart(p.effStop)}</span>`
+    : (p.washWarn
+      ? `<span class="btag wash" title="停損距離僅 ${p.atrMult.toFixed(2)} 倍日ATR (<0.7×)，盤中正常波動極易洗出場">⚠️&lt;0.7ATR易洗</span>`
+      : `<span class="muted">${atrTxt}</span>`);
   const capNote = p.capped ? ` <span class="warn" title="受單檔上限%限制截斷">(上限)</span>` : "";
   return `<div><b>${p.shares}股</b> · ${fmtMoney(p.amt)} <span class="muted">(${p.pct.toFixed(1)}%)</span>${capNote}</div>
           <div class="sig-sub">${washTag}${r.atrPct!=null ? ` · 日ATR ${r.atrPct.toFixed(1)}%` : ""}</div>`;
@@ -1753,7 +1802,7 @@ function renderMobileCards(list, openDetails, mode){
     const sizeRow = p.valid
       ? `<div class="m-size-row">
            <span>🧮 <b>${p.shares}股</b> · ${fmtMoney(p.amt)} <span class="muted">(${p.pct.toFixed(1)}%)</span>${p.capped?' <span class="warn">(上限)</span>':""}</span>
-           <span>${p.washWarn ? `<span class="btag wash">⚠️${p.atrMult.toFixed(2)}×ATR易洗</span>` : (p.atrMult!=null ? `<span class="muted">${p.atrMult.toFixed(2)}×ATR</span>` : "")}</span>
+           <span>${p.widened ? `<span class="btag sync">🛡️改損${fmtSmart(p.effStop)}</span>` : (p.washWarn ? `<span class="btag wash">⚠️${p.atrMult.toFixed(2)}×ATR易洗</span>` : (p.atrMult!=null ? `<span class="muted">${p.atrMult.toFixed(2)}×ATR</span>` : ""))}</span>
          </div>`
       : "";
 
@@ -1846,13 +1895,87 @@ function restartPolling(){
   }
 }
 
+function renderSimLab(){
+  const body = document.getElementById("simLabBody");
+  const badge = document.getElementById("simLabBadge");
+  if(!body) return;
+  if(!PAPER && !BACKTEST){
+    body.innerHTML = `<div class="muted" style="font-size:12px">尚未產生 paper_trades.json 或 backtest_v2_report.json。</div>`;
+    return;
+  }
+
+  let html = "";
+  if(PAPER){
+    const w = PAPER.window || {};
+    const accs = [PAPER.v1, PAPER.v2, PAPER.v2_1].filter(Boolean);
+    const leader = PAPER.comparison?.leader;
+    badge.textContent = `($${(PAPER.params?.initial_equity||12000).toLocaleString()} / 風險$${PAPER.params?.risk_per_trade||200} / 上限${PAPER.params?.max_pos_pct||45}% · 模擬區間 ${w.start||""}~${w.end||""})`;
+
+    html += `<div style="font-size:12px;font-weight:750;color:#d0dae5">📈 每日盤後模擬倉實績（真實 git 快照＋隔日開盤撮合，共 ${w.snapshot_days||0} 個訊號日）</div>`;
+    html += `<div class="sim-grid">` + accs.map(a => {
+      const isLead = a.name === leader;
+      const openList = (a.open_positions || []).map(p => `${p.ticker}(${p.unrealized_pct>=0?"+":""}${fmt(p.unrealized_pct,1)}%)`).join("、") || "空手";
+      const pendList = (a.pending_next_open || []).map(p => p.ticker).join("、") || "無";
+      return `<div class="sim-card ${isLead?"lead":""}">
+        <div class="stitle">${esc(a.label)} ${isLead?'<span class="btag sync">領先</span>':""}</div>
+        <div class="seq"><span>${fmtMoney(a.equity)}</span><span class="${pc(a.total_return_pct)}" style="font-size:13px">${fmtPct(a.total_return_pct,2)}</span></div>
+        <div class="smeta">
+          已平倉 ${a.closed_trades} 筆${a.win_rate_pct!=null?`（勝率 ${a.win_rate_pct}% / PF ${a.profit_factor??"—"}）`:""} · <b>MDD ${a.max_drawdown_pct}%</b><br/>
+          持倉 (${a.open_count})：${esc(openList)}<br/>
+          次日待買：<b>${esc(pendList)}</b>
+        </div>
+      </div>`;
+    }).join("") + `</div>`;
+
+    const cf = PAPER.counterfactual_intercepts;
+    if(cf){
+      html += `<div class="sim-cf">
+        <b>🔍 反事實追蹤（v2 攔截的假共振若當初照買會怎樣）：</b>
+        累計攔截 <b>${cf.total_intercepted}</b> 筆（已評估 ${cf.evaluated_count} 筆：避開虧損 <b class="good">${cf.dodged_losers}</b> 筆 vs 錯失反彈 <b class="warn">${cf.missed_winners}</b> 筆）→
+        <b class="${cf.saved_dollars>=0?"good":"warn"}">${esc(cf.verdict)}</b>
+        <span class="muted">（短線超跌反彈週常誤殺深跌反彈股，需搭配下方 1 年完整回測綜合評估）</span>
+      </div>`;
+    }
+  }
+
+  if(BACKTEST && Array.isArray(BACKTEST.variants)){
+    const bw = BACKTEST.window || {};
+    const best = BACKTEST.variants.reduce((a,b) => (b.sharpe > a.sharpe ? b : a), BACKTEST.variants[0]);
+    html += `<div style="font-size:12px;font-weight:750;color:#d0dae5;margin-top:4px">🔬 1 年歷史回測 ＆ 規則消融實驗（${bw.start||""} ~ ${bw.end||""} · ${bw.trading_days||0} 交易日 · ${bw.raw_v1_signals||0} 原始訊號 · QQQ買抱 ${fmtPct(bw.qqq_buy_hold_pct,1)}）</div>`;
+    html += `<div class="wraptable"><table class="sim-subtable">
+      <thead><tr>
+        <th>版本 / 消融實驗</th><th class="num">總報酬%</th><th class="num">淨損益</th><th class="num">MDD%</th>
+        <th class="num">Sharpe</th><th class="num">交易數</th><th class="num">勝率%</th><th class="num">PF</th><th class="num">停損率%</th>
+      </tr></thead><tbody>` + BACKTEST.variants.map(v => {
+      const isBest = v.name === best.name;
+      return `<tr class="${isBest?"hi-best":""}">
+        <td>${esc(v.label)}</td>
+        <td class="num ${pc(v.total_return_pct)}">${fmtPct(v.total_return_pct,2)}</td>
+        <td class="num ${pc(v.net_pnl)}">${v.net_pnl>=0?"+":""}${fmtMoney(v.net_pnl)}</td>
+        <td class="num">${fmt(v.max_drawdown_pct,1)}%</td>
+        <td class="num ${pc(v.sharpe)}">${fmt(v.sharpe,2)}</td>
+        <td class="num">${v.trades}</td>
+        <td class="num">${fmt(v.win_rate_pct,1)}%</td>
+        <td class="num ${v.profit_factor>=1?"good":"bad"}">${fmt(v.profit_factor,2)}</td>
+        <td class="num">${fmt(v.stop_rate_pct,1)}%</td>
+      </tr>`;
+    }).join("") + `</tbody></table></div>`;
+    if(Array.isArray(BACKTEST.insights) && BACKTEST.insights.length){
+      html += `<div class="muted" style="font-size:11px;line-height:1.5">💡 ${BACKTEST.insights.map(esc).join(" ｜ ")}</div>`;
+    }
+  }
+  body.innerHTML = html;
+}
+
 async function loadStaticFiles(){
   try{
     const ts = Date.now();
-    const [dResp, sResp, eResp] = await Promise.all([
+    const [dResp, sResp, eResp, pResp, bResp] = await Promise.all([
       fetch("daoshen_data.json?_=" + ts).catch(()=>null),
       fetch("structure_data.json?_=" + ts).catch(()=>null),
-      fetch("v2_extras.json?_=" + ts).catch(()=>null)
+      fetch("v2_extras.json?_=" + ts).catch(()=>null),
+      fetch("paper_trades.json?_=" + ts).catch(()=>null),
+      fetch("backtest_v2_report.json?_=" + ts).catch(()=>null)
     ]);
     if(dResp && dResp.ok) DAOSHEN = await dResp.json();
     if(sResp && sResp.ok){
@@ -1860,10 +1983,13 @@ async function loadStaticFiles(){
       STRUCT = STRUCT_META.symbols || {};
     }
     if(eResp && eResp.ok) EXTRAS = await eResp.json();
+    if(pResp && pResp.ok) PAPER = await pResp.json();
+    if(bResp && bResp.ok) BACKTEST = await bResp.json();
 
     document.getElementById("sub").textContent =
       `刀神 ${DAOSHEN?.trade_date||"—"} (${DAOSHEN?.success||0}檔) · 結構 ${STRUCT_META?.as_of_date||"—"} (${Object.keys(STRUCT).length}檔) · v2擴充 ${EXTRAS?.generated_tw||"未載入"}`;
     render();
+    renderSimLab();
     restartPolling();
   }catch(err){
     document.getElementById("radarRows").innerHTML = `<tr><td colspan="10" class="bad" style="padding:14px">載入失敗：${esc(err)}</td></tr>`;
@@ -1898,19 +2024,27 @@ function syncRiskInputs(){
   document.getElementById("inEquity").value = RISK.equity;
   document.getElementById("inRisk").value = RISK.maxRisk;
   document.getElementById("inMaxPct").value = RISK.maxPosPct;
+  document.getElementById("chkAtrSafe").checked = !!RISK.atrSafeStop;
 }
 syncRiskInputs();
 
 ["inEquity","inRisk","inMaxPct"].forEach(id => {
   document.getElementById(id).addEventListener("input", () => {
     RISK = {
-      equity: Math.max(100, Number(document.getElementById("inEquity").value) || 30000),
-      maxRisk: Math.max(1, Number(document.getElementById("inRisk").value) || 150),
-      maxPosPct: Math.max(1, Math.min(100, Number(document.getElementById("inMaxPct").value) || 20))
+      equity: Math.max(100, Number(document.getElementById("inEquity").value) || 12000),
+      maxRisk: Math.max(1, Number(document.getElementById("inRisk").value) || 200),
+      maxPosPct: Math.max(1, Math.min(100, Number(document.getElementById("inMaxPct").value) || 45)),
+      atrSafeStop: !!document.getElementById("chkAtrSafe").checked
     };
     saveRiskCfg(RISK);
     render();
   });
+});
+
+document.getElementById("chkAtrSafe").addEventListener("change", () => {
+  RISK.atrSafeStop = !!document.getElementById("chkAtrSafe").checked;
+  saveRiskCfg(RISK);
+  render();
 });
 
 document.querySelectorAll(".rpre").forEach(btn => {
