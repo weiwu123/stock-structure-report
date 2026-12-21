@@ -1,0 +1,101 @@
+name: Intraday V2.1 Price-Arrival Sentinel
+
+on:
+  schedule:
+    # 覆蓋美股夏令 (21:30) 與冬令 (22:30) 開盤至台灣凌晨 02:59，每 15 分鐘巡檢一次。
+    # 腳本內會再以 America/New_York 時鐘精準判斷 09:40–15:55 ET 與美股休市日。
+    - cron: "*/15 21-23 * * 1-5"
+      timezone: "Asia/Taipei"
+    - cron: "*/15 0-2 * * 2-6"
+      timezone: "Asia/Taipei"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "執行模式：live=正常檢查並通知 / dry_run=只演練不發通知 / test_notify=發送測試訊息"
+        type: choice
+        default: dry_run
+        options:
+          - live
+          - dry_run
+          - test_notify
+      force:
+        description: "忽略開盤時段限制（手動測試用）"
+        type: boolean
+        default: true
+
+concurrency:
+  group: intraday-v2-sentinel
+  cancel-in-progress: false
+
+jobs:
+  sentinel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compute NY date for cooldown cache
+        id: nydate
+        run: echo "date=$(TZ=America/New_York date +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore daily alert cooldown state
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/intraday_alert_state.json
+          key: intraday-alert-state-${{ steps.nydate.outputs.date }}-${{ github.run_id }}
+          restore-keys: |
+            intraday-alert-state-${{ steps.nydate.outputs.date }}-
+
+      - name: Run intraday v2.1 confirmation sentinel
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          # 選填：AI 二次複核（填入 Gemini API Key 即自動啟用）
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+          GEMINI_VETO_ENABLED: ${{ vars.GEMINI_VETO_ENABLED || 'true' }}
+          # 通知通道（有填哪組就推哪組，可同時填多組雙保險）
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_SERVER: ${{ vars.NTFY_SERVER || 'https://ntfy.sh' }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          # 資金規格（與 live_daoshen_v2.html 同步）
+          ALERT_EQUITY: ${{ vars.ALERT_EQUITY || '12000' }}
+          ALERT_RISK_USD: ${{ vars.ALERT_RISK_USD || '200' }}
+          ALERT_MAX_POS_PCT: ${{ vars.ALERT_MAX_POS_PCT || '45' }}
+          INPUT_MODE: ${{ inputs.mode || 'live' }}
+          INPUT_FORCE: ${{ inputs.force || 'false' }}
+        run: |
+          if [ "$INPUT_MODE" = "test_notify" ]; then
+            python intraday_sentinel.py --test-notify
+          elif [ "$INPUT_MODE" = "dry_run" ]; then
+            FLAGS="--dry-run"
+            if [ "$INPUT_FORCE" = "true" ]; then FLAGS="$FLAGS --force"; fi
+            python intraday_sentinel.py $FLAGS
+          else
+            FLAGS=""
+            if [ "$INPUT_FORCE" = "true" ]; then FLAGS="$FLAGS --force"; fi
+            python intraday_sentinel.py $FLAGS
+          fi
+
+      - name: Save daily alert cooldown state
+        if: always() && (inputs.mode != 'dry_run') && (inputs.mode != 'test_notify')
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: .cache/intraday_alert_state.json
+          key: intraday-alert-state-${{ steps.nydate.outputs.date }}-${{ github.run_id }}
