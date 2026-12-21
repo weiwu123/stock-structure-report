@@ -56,11 +56,25 @@ jobs:
           assert len(data) >= 45, f'Too few tickers: {len(data)}'
           "
 
+      - name: Build v2 radar extras (non-blocking)
+        id: v2extras
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python build_v2_data.py
+
       - name: Commit and push report_daoshen.html
+        env:
+          V2EXTRAS_OUTCOME: ${{ steps.v2extras.outcome }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add report_daoshen.html daoshen_data.json
+          if [ "$V2EXTRAS_OUTCOME" = "success" ] && [ -f v2_extras.json ]; then
+            git add v2_extras.json
+          else
+            git restore -- v2_extras.json 2>/dev/null || true
+            echo "::warning::v2_extras build failed; retained previous v2_extras.json"
+          fi
           if git diff --staged --quiet; then
             echo "No changes to report_daoshen.html" >> "$GITHUB_STEP_SUMMARY"
             exit 0

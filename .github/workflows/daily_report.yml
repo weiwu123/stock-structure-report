@@ -95,12 +95,20 @@ jobs:
           python daoshen/analyze_daoshen.py
           python daoshen/generate_report.py
 
+      - name: Build v2 radar extras (non-blocking)
+        id: v2extras
+        if: steps.structure.outputs.published == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python build_v2_data.py
+
       - name: Commit and push validated reports
         if: steps.structure.outputs.published == 'true'
         env:
           ORIGINAL_OUTCOME: ${{ steps.original.outcome }}
           PREMARKET_OUTCOME: ${{ steps.premarket.outcome }}
           DAOSHEN_OUTCOME: ${{ steps.daoshen.outcome }}
+          V2EXTRAS_OUTCOME: ${{ steps.v2extras.outcome }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -122,6 +130,12 @@ jobs:
           else
             git restore -- report_daoshen.html daoshen_data.json
             echo "::warning::Daoshen report failed; retained previous report_daoshen.html"
+          fi
+          if [ "$V2EXTRAS_OUTCOME" = "success" ] && [ -f v2_extras.json ]; then
+            git add v2_extras.json
+          else
+            git restore -- v2_extras.json 2>/dev/null || true
+            echo "::warning::v2_extras build failed; retained previous v2_extras.json"
           fi
           if git diff --staged --quiet; then
             echo "No report changes." >> "$GITHUB_STEP_SUMMARY"
