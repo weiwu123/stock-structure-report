@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      issues: write
 
     steps:
       - name: Checkout
@@ -42,46 +43,29 @@ jobs:
         continue-on-error: true
         run: python paper_trade_sim.py
 
-      - name: Write weekly scoreboard to Job Summary
+      - name: Generate WEEKLY_V2_REVIEW.md tuning report
+        id: advisor
+        continue-on-error: true
+        run: python weekly_v2_advisor.py
+
+      - name: Write weekly report to Job Summary
         run: |
-          python -c "
-          import json, os, pathlib
-          lines = ['## Weekly V1 vs V2 vs V2.1 Audit (\$12,000 / \$200 / 45%)', '']
-          if pathlib.Path('paper_trades.json').exists():
-              p = json.loads(pathlib.Path('paper_trades.json').read_text(encoding='utf-8'))
-              lines.append(f'### Paper Trading ({p[\"window\"][\"start\"]} ~ {p[\"window\"][\"end\"]})')
-              for k in ('v1', 'v2', 'v2_1'):
-                  a = p.get(k)
-                  if a:
-                      lines.append(f'- **{a[\"label\"]}**: \${a[\"equity\"]:,.2f} ({a[\"total_return_pct\"]:+.2f}%), MDD {a[\"max_drawdown_pct\"]}%, closed {a[\"closed_trades\"]}, open {a[\"open_count\"]}')
-              cf = p.get('counterfactual_intercepts', {})
-              lines.append(f'- **Intercept Audit**: {cf.get(\"verdict\", \"\")} (dodged {cf.get(\"dodged_losers\", 0)} / missed {cf.get(\"missed_winners\", 0)})')
-              lines.append('')
-          if pathlib.Path('backtest_v2_report.json').exists():
-              b = json.loads(pathlib.Path('backtest_v2_report.json').read_text(encoding='utf-8'))
-              lines.append(f'### 1-Year Rolling Backtest ({b[\"window\"][\"start\"]} ~ {b[\"window\"][\"end\"]})')
-              for v in b.get('variants', []):
-                  lines.append(f'- **{v[\"label\"]}**: Ret {v[\"total_return_pct\"]:+.2f}%, MDD {v[\"max_drawdown_pct\"]}%, Sharpe {v[\"sharpe\"]}, PF {v[\"profit_factor\"]}, Win {v[\"win_rate_pct\"]}%')
-          summary = '\n'.join(lines) + '\n'
-          print(summary)
-          out_path = os.environ.get('GITHUB_STEP_SUMMARY')
-          if out_path:
-              with open(out_path, 'a', encoding='utf-8') as f:
-                  f.write(summary)
-          " || true
+          if [ -f WEEKLY_V2_REVIEW.md ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            cat WEEKLY_V2_REVIEW.md >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Commit and push refreshed simulation reports
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          for f in paper_trades.json backtest_v2_report.json; do
+          for f in paper_trades.json backtest_v2_report.json WEEKLY_V2_REVIEW.md; do
             if [ -f "$f" ]; then git add "$f"; fi
           done
           if git diff --staged --quiet; then
             echo "No simulation report changes."
             exit 0
           fi
-          git commit -m "weekly v1/v2 simulation & backtest update $(TZ=Asia/Taipei date +%Y-%m-%d)"
+          git commit -m "weekly v1/v2 simulation & review update $(TZ=Asia/Taipei date +%Y-%m-%d)"
           for attempt in 1 2 3; do
             git pull --rebase origin main
             if git push origin HEAD:main; then
@@ -90,3 +74,17 @@ jobs:
             sleep 5
           done
           echo "::warning::Unable to push weekly simulation update"
+
+      - name: Post weekly review to tracking GitHub Issue
+        if: steps.advisor.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="週報：V1 vs V2 模擬對戰與調參建議"
+          ISSUE_NUM="$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1 || true)"
+          if [ -z "$ISSUE_NUM" ]; then
+            gh issue create --title "$TITLE" --body-file WEEKLY_V2_REVIEW.md
+          else
+            gh issue comment "$ISSUE_NUM" --body-file WEEKLY_V2_REVIEW.md
+          fi

@@ -227,11 +227,13 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
 .btag.earn-warn{background:#3e2b10;color:#fde68a;border:1px solid #b45309}
 .btag.earn-hot{background:#4a1518;color:#fecaca;border:1px solid #ef4444}
 .btag.wash{background:#472210;color:#fdba74;border:1px solid #ea580c}
+.btag.hist-warn{background:#3a2f10;color:#fde68a;border:1px solid #b45309}
 
 .zone-hit{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(61,214,140,0.18);border:1px solid rgba(61,214,140,0.55);color:#86efac;font-weight:700}
 .sig-main{font-weight:750;font-size:12.2px}
 .sig-sub{font-size:10.8px;color:var(--m);margin-top:2px;line-height:1.35}
 .trap-line{font-size:10.5px;color:#fca5a5;margin-top:2px;line-height:1.3}
+.warn-line{font-size:10.5px;color:#fde68a;margin-top:2px;line-height:1.3}
 .qmini{font-size:10.5px;color:var(--m);margin-top:2px}
 .score-pill{display:inline-block;font-size:11px;font-weight:800;padding:1px 6px;border-radius:5px;background:#202938}
 .rvol-pill{display:inline-block;font-size:10.5px;font-weight:750;padding:1px 5px;border-radius:4px;background:#1b2535;font-variant-numeric:tabular-nums}
@@ -256,6 +258,7 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
 .m-mom{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--m)}
 .m-subrow{font-size:11px;color:#c9d1d9;margin-bottom:4px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .m-trap-banner{font-size:10.8px;color:#fecaca;background:rgba(127,29,29,0.34);border:1px solid rgba(239,68,68,0.4);border-radius:6px;padding:3px 7px;margin-bottom:5px;line-height:1.35}
+.m-warn-banner{font-size:10.8px;color:#fde68a;background:rgba(120,53,15,0.28);border:1px solid rgba(217,119,6,0.45);border-radius:6px;padding:3px 7px;margin-bottom:5px;line-height:1.35}
 .m-prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .m-pbox{background:#0f141c;border:1px solid #242c3a;border-radius:6px;padding:4px 6px;font-size:11px;font-variant-numeric:tabular-nums;min-width:0}
 .m-pbox.hit{border-color:rgba(61,214,140,0.65);background:rgba(61,214,140,0.14)}
@@ -371,7 +374,7 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
   </nav>
 
   <div class="head">
-    <h1>🚀 刀神 × Structure 升級雷達 <span class="badge v2">v2 陷阱過濾 · 倉位試算</span> <span class="badge">免VPN</span></h1>
+    <h1>🚀 刀神 × Structure 升級雷達 <span class="badge v2">v2.1 防洗預設 · 倉位試算</span> <span class="badge">免VPN</span></h1>
     <div id="sub" class="sub">載入結構與 v2 擴充資料中…</div>
   </div>
 
@@ -427,10 +430,10 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
     <span id="lastUpdateText" class="muted">尚未更新報價</span>
   </div>
 
-  <!-- 1. Top v1 vs v2 Diff Comparison Bar -->
-  <section id="diffBar" class="diff-bar" aria-label="v1 vs v2 差異對照">
+  <!-- 1. Top v1 vs v2.1 Diff Comparison Bar -->
+  <section id="diffBar" class="diff-bar" aria-label="v1 vs v2.1 差異對照">
     <div class="diff-head">
-      <span class="diff-title">⚖️ v1 vs v2 共振差異對照</span>
+      <span class="diff-title">⚖️ v1 vs v2.1 共振差異對照</span>
       <div id="diffKpis" class="diff-kpi-row"><span class="muted">計算中…</span></div>
       <button id="btnViewTraps" class="diff-btn">⚠️ 查看已過濾陷阱</button>
     </div>
@@ -509,17 +512,17 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
       <button class="rpre" data-risk="200">$200</button>
       <button class="rpre" data-risk="300">$300</button>
     </div>
-    <label class="risk-toggle" title="依 1 年回測實證：把緊停損放寬至至少 1.2×日ATR 並等比縮小股數，可大幅降低盤中洗出場機率">
-      <input id="chkAtrSafe" type="checkbox"/> 🛡️ 1.2×ATR防洗停損
+    <label class="risk-toggle" title="v2.1 預設開啟（依 1 年回測實證）：把緊停損放寬至至少 1.2×日ATR 並等比縮小股數，大幅降低盤中洗出場機率">
+      <input id="chkAtrSafe" type="checkbox" checked/> 🛡️ 1.2×ATR防洗停損
     </label>
-    <div id="riskSummary" class="risk-summary">單檔上限 $5,400 · 停損 &lt;0.7×日ATR 自動標記「易被洗」</div>
+    <div id="riskSummary" class="risk-summary">單檔上限 $5,400 · 已啟用 1.2×ATR防洗停損</div>
   </section>
 
   <!-- 5. 3-Mode Engine Switcher -->
   <div class="mode-bar" role="tablist">
     <button class="mode-btn active" data-mode="combined">
-      🔀 雙引擎整合 v2
-      <small>真共振過濾・倉位・RVOL</small>
+      🔀 雙引擎整合 v2.1
+      <small>真共振過濾・防洗・RVOL</small>
     </button>
     <button class="mode-btn" data-mode="structure">
       📐 原 Structure Entry
@@ -540,8 +543,8 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
   </div>
 
   <div class="sec-title">
-    <span id="secHeading">🚀 雙引擎即時整合雷達 v2</span>
-    <small id="secHint">自動過濾日線空頭／結構跌破／低勝率／R:R&lt;1 假共振，同步計算固定風險股數、ATR 洗盤警示與盤中即時 RVOL</small>
+    <span id="secHeading">🚀 雙引擎即時整合雷達 v2.1</span>
+    <small id="secHint">硬擋日線空頭／結構跌破／R:R&lt;1；歷史勝率&lt;45% 降為黃標警示不誤殺，預設啟用 1.2×ATR防洗停損</small>
   </div>
 
   <div class="wraptable desktop-table-wrap">
@@ -569,7 +572,8 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
 // Shared v1 config key so user does NOT need to re-enter Alpaca/Finnhub API keys!
 const CFG_KEY = "daoshen_live_cfg_v1";
 const MODE_KEY = "daoshen_live_v2_mode";
-const RISK_KEY = "daoshen_live_v2_risk_cfg";
+const RISK_KEY = "daoshen_live_v2_1_risk_cfg";
+const PREV_RISK_KEY = "daoshen_live_v2_risk_cfg";
 const BENCHMARKS = ["QQQ", "SPY", "SMH"];
 
 const BUCKET_SHORT = {
@@ -626,11 +630,22 @@ function saveCfg(c){ localStorage.setItem(CFG_KEY, JSON.stringify(c)); }
 let CFG = loadCfg();
 
 function loadRiskCfg(){
+  const base = {equity:12000, maxRisk:200, maxPosPct:45, atrSafeStop:true};
   try{
     const raw = localStorage.getItem(RISK_KEY);
-    if(raw) return Object.assign({equity:12000, maxRisk:200, maxPosPct:45, atrSafeStop:false}, JSON.parse(raw));
+    if(raw) return Object.assign(base, JSON.parse(raw));
+    const prev = localStorage.getItem(PREV_RISK_KEY);
+    if(prev){
+      const p = JSON.parse(prev);
+      return Object.assign(base, {
+        equity: p.equity ?? 12000,
+        maxRisk: p.maxRisk ?? 200,
+        maxPosPct: p.maxPosPct ?? 45,
+        atrSafeStop: true
+      });
+    }
   }catch(e){}
-  return {equity:12000, maxRisk:200, maxPosPct:45, atrSafeStop:false};
+  return base;
 }
 function saveRiskCfg(r){ localStorage.setItem(RISK_KEY, JSON.stringify(r)); }
 let RISK = loadRiskCfg();
@@ -1159,8 +1174,11 @@ function evaluateV2(ticker){
   // Parsed historical stats (prefer v2_extras, fallback to live regex parse)
   const hist = ex?.hist || parseHistStatFallback(dRaw?.hist_stat);
 
-  // ---- v2 False Resonance & Trap Filter ----
+  // ---- v2.1 False Resonance & Trap Filter ----
+  // Hard blocks (downgrade ✨真共振): 日線空頭、結構跌破、R:R < 1.0
+  // Soft warning (yellow badge, does NOT block): 歷史 3d/5d 勝率 < 45% (n>=8)
   const trapReasons = [];
+  const histWarnings = [];
   if(ticker !== "VIX"){
     // 1. Daily bear (日K大魔王空 / 三刀空排)
     const isBoss1dBear = dao.boss1d === "bear";
@@ -1172,12 +1190,12 @@ function evaluateV2(ticker){
     // 2. Structure broken
     if(st.isBroken || st.breakdown) trapReasons.push("結構跌破");
 
-    // 3. Historical 3d/5d win rate < 45% (when n >= 8)
+    // 3. Historical 3d/5d win rate < 45% (when n >= 8) -> SOFT amber warning (v2.1)
     if(hist && hist.n != null && hist.n >= 8){
       const lowParts = [];
       if(hist.d3_win != null && hist.d3_win < 45) lowParts.push(`3d勝率${hist.d3_win}%`);
       if(hist.d5_win != null && hist.d5_win < 45) lowParts.push(`5d勝率${hist.d5_win}%`);
-      if(lowParts.length) trapReasons.push(`歷史${lowParts.join("·")}(n=${hist.n})`);
+      if(lowParts.length) histWarnings.push(`歷史${lowParts.join("·")}(n=${hist.n})`);
     }
 
     // 4. Poor R:R < 1.0 (evaluated on active long plan)
@@ -1188,6 +1206,7 @@ function evaluateV2(ticker){
   }
 
   const hasTrap = trapReasons.length > 0;
+  const hasHistWarn = histWarnings.length > 0;
   const v2TrueSync = v1Sync && !hasTrap;
   const v2FakeSync = v1Sync && hasTrap;
   const isBullCandidate = v1Sync || ["bull_entry","turnaround_watch"].includes(dao.bucket) || (st.inZone && !st.isBroken);
@@ -1223,12 +1242,13 @@ function evaluateV2(ticker){
     (v2FakeSync ? 70 : 0) +
     Math.max(dao.prio, st.prio * 0.85) +
     (st.buyScore || 0) -
-    (hasTrap ? 25 : 0);
+    (hasTrap ? 25 : 0) -
+    (hasHistWarn ? 3 : 0);
 
   return {
     ticker, l, px, hasLive, dayVal, m5, rq, rs,
     dao, st, ex, hist,
-    v1Sync, v2TrueSync, v2FakeSync, hasTrap, trapReasons, isFilteredTrap,
+    v1Sync, v2TrueSync, v2FakeSync, hasTrap, trapReasons, hasHistWarn, histWarnings, isFilteredTrap,
     sectorId, sectorName, rs5d, atr14, atrPct,
     earnDate, earnDays, rvol, pos, combinedPrio
   };
@@ -1275,10 +1295,12 @@ function renderDiffBar(allRows){
 
   const chips = [];
   for(const r of trueList){
-    chips.push(`<span class="diff-chip pass" data-jump="${esc(r.ticker)}"><b>✨ ${esc(r.ticker)}</b> <span style="opacity:.85">過關 (Buy ${fmt(r.st.buyScore,1)} · R:R ${r.dao.liveRR!=null?"1:"+r.dao.liveRR.toFixed(1):"—"})</span></span>`);
+    const hw = r.hasHistWarn ? ` · <span class="warn">黃標:${esc(r.histWarnings.join("・"))}</span>` : "";
+    chips.push(`<span class="diff-chip pass" data-jump="${esc(r.ticker)}"><b>✨ ${esc(r.ticker)}</b> <span style="opacity:.85">過關 (Buy ${fmt(r.st.buyScore,1)} · R:R ${r.dao.liveRR!=null?"1:"+r.dao.liveRR.toFixed(1):"—"})${hw}</span></span>`);
   }
   for(const r of fakeList){
-    chips.push(`<span class="diff-chip intercept" data-jump="${esc(r.ticker)}"><b>🚫 ${esc(r.ticker)}</b> <span class="rsn">攔截：${esc(r.trapReasons.join("・"))}</span></span>`);
+    const hw = r.hasHistWarn ? ` · <span class="warn">另${esc(r.histWarnings.join("・"))}</span>` : "";
+    chips.push(`<span class="diff-chip intercept" data-jump="${esc(r.ticker)}"><b>🚫 ${esc(r.ticker)}</b> <span class="rsn">攔截：${esc(r.trapReasons.join("・"))}${hw}</span></span>`);
   }
   if(!chips.length){
     chips.push(`<span class="muted">目前無 v1 共振標的（可點右側查看全部 ${trapTotal} 檔已過濾陷阱）</span>`);
@@ -1577,10 +1599,13 @@ function posCellHtml(r){
 }
 
 function syncBadgeHtml(r, compact=false){
-  if(r.v2TrueSync) return `<span class="btag sync">${compact?"✨真共振":"✨真共振"}</span> `;
-  if(r.v2FakeSync) return `<span class="btag fake" title="v1原本標記共振，但被 v2 陷阱規則攔截：${esc(r.trapReasons.join('、'))}">${compact?"🚫假共振":"🚫假共振降級"}</span> `;
-  if(r.isFilteredTrap) return `<span class="btag trap" title="陷阱警示：${esc(r.trapReasons.join('、'))}">⚠️陷阱</span> `;
-  return "";
+  const hw = r.hasHistWarn
+    ? `<span class="btag hist-warn" title="參考警示（不硬擋共振）：${esc(r.histWarnings.join('、'))}">${compact?"⚠️史弱":"⚠️歷史偏低"}</span> `
+    : "";
+  if(r.v2TrueSync) return `<span class="btag sync">${compact?"✨真共振":"✨真共振"}</span> ${hw}`;
+  if(r.v2FakeSync) return `<span class="btag fake" title="v1原本標記共振，但被 v2.1 規則攔截：${esc(r.trapReasons.join('、'))}">${compact?"🚫假共振":"🚫假共振降級"}</span> ${hw}`;
+  if(r.isFilteredTrap) return `<span class="btag trap" title="陷阱警示：${esc(r.trapReasons.join('、'))}">⚠️陷阱</span> ${hw}`;
+  return hw;
 }
 
 // -------- Main Render Loop --------
@@ -1624,12 +1649,12 @@ function render(){
     document.getElementById("secHint").textContent = "即時計算 Buy Score、支撐接區、失效位、Fib 帶內，並附加固定風險股數、RS5d、ATR 洗盤警示與 RVOL";
   } else if(ACTIVE_MODE === "daoshen"){
     list.sort((a,b) => (Number(b.v2TrueSync) - Number(a.v2TrueSync)) || (b.dao.prio - a.dao.prio) || a.ticker.localeCompare(b.ticker));
-    document.getElementById("secHeading").textContent = "⚔️ 刀神三刀流・即時進場雷達（v2 增強版）";
-    document.getElementById("secHint").textContent = "60m 大魔王＋藍綠雙斜率，結合日線空頭／勝率／R:R 陷阱過濾與固定風險倉位試算";
+    document.getElementById("secHeading").textContent = "⚔️ 刀神三刀流・即時進場雷達（v2.1 增強版）";
+    document.getElementById("secHint").textContent = "60m 大魔王＋藍綠雙斜率，硬擋日線空頭／結構跌破／R:R<1，歷史勝率<45%改黃標警示";
   } else {
     list.sort((a,b) => (b.combinedPrio - a.combinedPrio) || a.ticker.localeCompare(b.ticker));
-    document.getElementById("secHeading").textContent = "🚀 雙引擎即時整合雷達 v2（假共振過濾 × 倉位 × RVOL）";
-    document.getElementById("secHint").textContent = "僅通過日線多空＋結構＋歷史勝率＋R:R≥1 檢核才給 ✨真共振；自動換算建議股數並標記 <0.7×ATR 易洗停損";
+    document.getElementById("secHeading").textContent = "🚀 雙引擎即時整合雷達 v2.1（防洗預設 × 倉位 × RVOL）";
+    document.getElementById("secHint").textContent = "硬擋日線空頭／結構跌破／R:R<1 才給 ✨真共振；歷史勝率<45% 降為黃標警示，預設啟用 1.2×ATR防洗停損";
   }
 
   const secTag = ACTIVE_SECTOR ? ` · 板塊:${(EXTRAS?.sectors||[]).find(x=>x.id===ACTIVE_SECTOR)?.name||ACTIVE_SECTOR}` : "";
@@ -1669,7 +1694,8 @@ function render(){
         <td>
           <div class="sig-main ${esc(s.cls)}">${esc(s.now)}</div>
           <div class="sig-sub">${esc(s.detail)}</div>
-          ${r.hasTrap ? `<div class="trap-line">⚠️ ${esc(r.trapReasons.join("・"))}</div>` : ""}
+          ${r.hasTrap ? `<div class="trap-line">🚫 ${esc(r.trapReasons.join("・"))}</div>` : ""}
+          ${r.hasHistWarn ? `<div class="warn-line">⚠️ 參考警示：${esc(r.histWarnings.join("・"))}</div>` : ""}
         </td>
         <td>${zCell}<div class="sig-sub">${esc(s.bb)} · ${esc(s.channel)}</div></td>
         <td class="num"><b class="bad">&lt;${fmt(s.invalid)}</b><div class="sig-sub">距支 ${fmtPct(s.ds,1)}</div></td>
@@ -1745,7 +1771,8 @@ function render(){
       <td>
         <div class="sig-main ${esc(d.cls)}">${esc(d.sig)}</div>
         <div class="sig-sub">${esc(d.act)}</div>
-        ${r.hasTrap ? `<div class="trap-line">⚠️ ${esc(r.trapReasons.join("・"))}</div>` : ""}
+        ${r.hasTrap ? `<div class="trap-line">🚫 ${esc(r.trapReasons.join("・"))}</div>` : ""}
+        ${r.hasHistWarn ? `<div class="warn-line">⚠️ 參考警示：${esc(r.histWarnings.join("・"))}</div>` : ""}
       </td>
       <td>${col4}</td>
       <td>${eCell}</td>
@@ -1806,9 +1833,12 @@ function renderMobileCards(list, openDetails, mode){
          </div>`
       : "";
 
-    // Trap Banner if any trap rule fired
+    // Trap Banner (hard block) + Hist Warning Banner (soft amber)
     const trapBanner = r.hasTrap
-      ? `<div class="m-trap-banner">${r.v2FakeSync ? "<b>🚫 攔截假共振：</b>" : "<b>⚠️ 陷阱提醒：</b>"}${esc(r.trapReasons.join("・"))}</div>`
+      ? `<div class="m-trap-banner">${r.v2FakeSync ? "<b>🚫 攔截假共振：</b>" : "<b>🚫 陷阱提醒：</b>"}${esc(r.trapReasons.join("・"))}</div>`
+      : "";
+    const histBanner = r.hasHistWarn
+      ? `<div class="m-warn-banner"><b>⚠️ 參考警示（不硬擋）：</b>${esc(r.histWarnings.join("・"))}</div>`
       : "";
 
     const structLine = isComb && s.hasStruct
@@ -1833,6 +1863,7 @@ function renderMobileCards(list, openDetails, mode){
       </div>
       ${structLine}
       ${trapBanner}
+      ${histBanner}
       <div class="m-prices">${pboxes}</div>
       ${sizeRow}
       <div class="m-metrics-row">
@@ -1964,6 +1995,7 @@ function renderSimLab(){
       html += `<div class="muted" style="font-size:11px;line-height:1.5">💡 ${BACKTEST.insights.map(esc).join(" ｜ ")}</div>`;
     }
   }
+  html += `<div style="font-size:11px;color:var(--m)">📝 每週自動調參建議報告：<a href="https://github.com/weiwu123/stock-structure-report/blob/main/WEEKLY_V2_REVIEW.md" target="_blank" rel="noopener" style="color:#9ecbff;text-decoration:underline">WEEKLY_V2_REVIEW.md</a>（每週六 10:00 自動更新並同步通知 GitHub 追蹤 Issue）</div>`;
   body.innerHTML = html;
 }
 
