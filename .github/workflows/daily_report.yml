@@ -97,14 +97,14 @@ jobs:
 
       - name: Build v2 radar extras (non-blocking)
         id: v2extras
-        if: steps.structure.outputs.published == 'true'
+        if: steps.structure.outputs.published == 'true' && steps.daoshen.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 5
         run: python build_v2_data.py
 
       - name: Update v1 vs v2 paper-trading ledger (non-blocking)
         id: paper
-        if: steps.structure.outputs.published == 'true'
+        if: steps.structure.outputs.published == 'true' && steps.daoshen.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 5
         run: python paper_trade_sim.py

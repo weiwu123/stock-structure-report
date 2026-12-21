@@ -614,8 +614,12 @@ let LAST_FEED_ERR = "";
 const fmt = (v, d=2) => (v==null || !Number.isFinite(Number(v))) ? "—" : Number(v).toFixed(d);
 const fmtSmart = v => (v==null || !Number.isFinite(Number(v))) ? "—" : Number(v).toFixed(Number(v)>=100?1:2);
 const fmtPct = (v, d=1) => (v==null || !Number.isFinite(Number(v))) ? "—" : (Number(v)>=0?"+":"") + Number(v).toFixed(d) + "%";
-const fmtMoney = v => (v==null || !Number.isFinite(Number(v))) ? "—" : "$" + Math.round(Number(v)).toLocaleString("en-US");
-const esc = s => String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+const fmtMoney = v => {
+  if(v==null || !Number.isFinite(Number(v))) return "—";
+  const n = Math.round(Number(v));
+  return (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("en-US");
+};
+const esc = s => String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
 const pc = v => v==null ? "muted" : Number(v)>0 ? "good" : Number(v)<0 ? "bad" : "muted";
 const scoreCls = v => v==null ? "muted" : v>=7.5 ? "good" : v>=6 ? "blue" : v>=4.5 ? "warn" : "bad";
 
@@ -1174,8 +1178,25 @@ function evaluateV2(ticker){
   // Parsed historical stats (prefer v2_extras, fallback to live regex parse)
   const hist = ex?.hist || parseHistStatFallback(dRaw?.hist_stat);
 
+  // Sector & Extras + Position Sizing (computed before R:R check so 1.2x ATR widening is reflected in R:R!)
+  const sectorId = ex?.sector_id || (ticker === "VIX" ? "index_etf" : "other");
+  const sectorName = ex?.sector || (ticker === "VIX" ? "恐慌指標" : "其他");
+  const rs5d = ex?.rs5d_vs_qqq ?? null;
+  const atr14 = ex?.atr14 ?? dao.atr1d ?? null;
+  const atrPct = ex?.atr_pct ?? ((atr14 && px) ? Math.round((atr14 / px) * 1000) / 10 : null);
+
+  const stopForSize = (ACTIVE_MODE === "structure")
+    ? (st.invalid ?? dao.cStop)
+    : ((dao.isLongPlan && dao.cStop && px && dao.cStop < px) ? dao.cStop : (st.invalid ?? dao.cStop));
+  const pos = computePositionPlan(px, stopForSize, atr14, atrPct);
+  const activeStop = (pos.valid && pos.effStop != null) ? pos.effStop : stopForSize;
+  if(pos.widened && px && activeStop && px > activeStop){
+    if(dao.isLongPlan && dao.cTgt != null) dao.liveRR = (dao.cTgt - px) / (px - activeStop);
+    if(st.res != null) st.rr = (st.res - px) / (px - activeStop);
+  }
+
   // ---- v2.1 False Resonance & Trap Filter ----
-  // Hard blocks (downgrade ✨真共振): 日線空頭、結構跌破、R:R < 1.0
+  // Hard blocks (downgrade ✨真共振): 日線空頭、結構跌破、R:R < 1.0 (uses active 1.2x ATR stop when enabled)
   // Soft warning (yellow badge, does NOT block): 歷史 3d/5d 勝率 < 45% (n>=8)
   const trapReasons = [];
   const histWarnings = [];
@@ -1198,7 +1219,7 @@ function evaluateV2(ticker){
       if(lowParts.length) histWarnings.push(`歷史${lowParts.join("·")}(n=${hist.n})`);
     }
 
-    // 4. Poor R:R < 1.0 (evaluated on active long plan)
+    // 4. Poor R:R < 1.0 (evaluated on active stop & long target)
     const effRR = dao.liveRR != null ? dao.liveRR : st.rr;
     if(effRR != null && effRR < 1.0){
       trapReasons.push(effRR <= 0 ? "已觸目標 R:R<1" : `R:R ${effRR.toFixed(2)}<1`);
@@ -1212,13 +1233,6 @@ function evaluateV2(ticker){
   const isBullCandidate = v1Sync || ["bull_entry","turnaround_watch"].includes(dao.bucket) || (st.inZone && !st.isBroken);
   const isFilteredTrap = hasTrap && (v1Sync || isBullCandidate || st.isBroken);
 
-  // Sector & Extras
-  const sectorId = ex?.sector_id || (ticker === "VIX" ? "index_etf" : "other");
-  const sectorName = ex?.sector || (ticker === "VIX" ? "恐慌指標" : "其他");
-  const rs5d = ex?.rs5d_vs_qqq ?? null;
-  const atr14 = ex?.atr14 ?? dao.atr1d ?? null;
-  const atrPct = ex?.atr_pct ?? ((atr14 && px) ? Math.round((atr14 / px) * 1000) / 10 : null);
-
   // Earnings countdown (recalculated dynamically from NY date)
   let earnDays = ex?.earnings?.days_away ?? null;
   const earnDate = ex?.earnings?.date ?? null;
@@ -1229,12 +1243,6 @@ function evaluateV2(ticker){
 
   // Live RVOL
   const rvol = computeLiveRVOL(l, ex, dRaw, sess);
-
-  // Fixed-risk Position Sizing (mode-aware stop)
-  const stopForSize = (ACTIVE_MODE === "structure")
-    ? (st.invalid ?? dao.cStop)
-    : ((dao.isLongPlan && dao.cStop && px && dao.cStop < px) ? dao.cStop : (st.invalid ?? dao.cStop));
-  const pos = computePositionPlan(px, stopForSize, atr14, atrPct);
 
   // Priority ranking: v2TrueSync highest, fake sync explicitly downgraded below true sync!
   const combinedPrio =
@@ -1969,7 +1977,7 @@ function renderSimLab(){
     }
   }
 
-  if(BACKTEST && Array.isArray(BACKTEST.variants)){
+  if(BACKTEST && Array.isArray(BACKTEST.variants) && BACKTEST.variants.length){
     const bw = BACKTEST.window || {};
     const best = BACKTEST.variants.reduce((a,b) => (b.sharpe > a.sharpe ? b : a), BACKTEST.variants[0]);
     html += `<div style="font-size:12px;font-weight:750;color:#d0dae5;margin-top:4px">🔬 1 年歷史回測 ＆ 規則消融實驗（${bw.start||""} ~ ${bw.end||""} · ${bw.trading_days||0} 交易日 · ${bw.raw_v1_signals||0} 原始訊號 · QQQ買抱 ${fmtPct(bw.qqq_buy_hold_pct,1)}）</div>`;
@@ -1982,7 +1990,7 @@ function renderSimLab(){
       return `<tr class="${isBest?"hi-best":""}">
         <td>${esc(v.label)}</td>
         <td class="num ${pc(v.total_return_pct)}">${fmtPct(v.total_return_pct,2)}</td>
-        <td class="num ${pc(v.net_pnl)}">${v.net_pnl>=0?"+":""}${fmtMoney(v.net_pnl)}</td>
+        <td class="num ${pc(v.net_pnl)}">${v.net_pnl>0?"+":""}${fmtMoney(v.net_pnl)}</td>
         <td class="num">${fmt(v.max_drawdown_pct,1)}%</td>
         <td class="num ${pc(v.sharpe)}">${fmt(v.sharpe,2)}</td>
         <td class="num">${v.trades}</td>

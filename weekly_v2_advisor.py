@@ -136,7 +136,7 @@ def build_report() -> str:
                         st["missed"] += 1
             if by_rule:
                 lines += [
-                    "| 攔截原因（單一規則歸因） | 筆數 | 避開虧損 | 錯失獲利 | 淨避損（正=有省錢） |",
+                    "| 攔截原因（單一規則歸因，多原因重疊不具可加性） | 筆數 | 避開虧損 | 錯失獲利 | 淨避損（正=有省錢） |",
                     "|---|---:|---:|---:|---:|",
                 ]
                 for r_name, st in sorted(by_rule.items(), key=lambda kv: kv[1]["would_pnl"]):

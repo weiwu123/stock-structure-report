@@ -97,19 +97,23 @@ def load_daily_snapshots_from_git() -> list[dict[str, Any]]:
             d_obj = json.loads(d_raw)
             s_obj = json.loads(s_raw)
             td = str(d_obj.get("trade_date") or "")
-            if td and td not in by_date:
+            sd = str(s_obj.get("as_of_date") or "")
+            if td and td == sd and td not in by_date:
                 by_date[td] = {"date": td, "daoshen": d_obj, "structure": s_obj}
         except Exception:
             continue
 
-    # Working tree overrides latest trade_date
+    # Working tree overrides latest trade_date ONLY when both files are from the same date
     if DAOSHEN_JSON.exists() and STRUCTURE_JSON.exists():
         try:
             d_obj = json.loads(DAOSHEN_JSON.read_text(encoding="utf-8"))
             s_obj = json.loads(STRUCTURE_JSON.read_text(encoding="utf-8"))
             td = str(d_obj.get("trade_date") or "")
-            if td:
+            sd = str(s_obj.get("as_of_date") or "")
+            if td and td == sd:
                 by_date[td] = {"date": td, "daoshen": d_obj, "structure": s_obj}
+            elif td and sd:
+                print(f"[paper] Warning: date mismatch daoshen={td} vs structure={sd}; skipping working-tree override.", file=sys.stderr)
         except Exception:
             pass
 
@@ -374,24 +378,28 @@ class PaperAccount:
                 df = ohlcv.get(t)
                 if df is None or dt not in df.index:
                     continue
-                open_px = float(df.loc[dt, "Open"]) * (1.0 + SLIPPAGE_PCT)
+                open_px = round(float(df.loc[dt, "Open"]) * (1.0 + SLIPPAGE_PCT), 2)
                 stop_px = float(sig["stop_px"])
                 tgt_px = float(sig["target_px"])
                 atr1d = sig.get("atr1d")
                 if self.atr_stop_floor is not None and atr1d and atr1d > 0:
                     stop_px = min(stop_px, open_px - self.atr_stop_floor * float(atr1d))
+                stop_px = round(stop_px, 2)
                 if open_px <= stop_px or (not self.trail_ma5 and open_px >= tgt_px):
                     continue
 
+                risk_ps = open_px - stop_px
+                actual_rr = round((tgt_px - open_px) / risk_ps, 2) if (risk_ps > 0 and tgt_px > open_px) else 0.0
+                if (not self.trail_ma5) and actual_rr < 1.0:
+                    continue
+
                 open_val = sum(
-                    p["shares"] * float(ohlcv[tk].loc[dt, "Open"])
+                    p["shares"] * (float(ohlcv[tk].loc[dt, "Open"]) if (tk in ohlcv and dt in ohlcv[tk].index) else p["entry_px"])
                     for tk, p in self.positions.items()
-                    if tk in ohlcv and dt in ohlcv[tk].index
                 )
                 cur_eq = self.cash + open_val
                 avail_exp = max(0.0, cur_eq * eff_lev - open_val)
                 max_single = cur_eq * (MAX_POS_PCT / 100.0)
-                risk_ps = open_px - stop_px
                 raw_shares = int(math.floor(RISK_PER_TRADE / risk_ps))
                 cap_shares = int(math.floor(min(max_single, avail_exp) / open_px))
                 shares = min(raw_shares, cap_shares)
@@ -403,15 +411,15 @@ class PaperAccount:
                     "ticker": t,
                     "signal_date": sig["signal_date"],
                     "entry_date": dt_str,
-                    "entry_px": round(open_px, 2),
-                    "stop_px": round(stop_px, 2),
+                    "entry_px": open_px,
+                    "stop_px": stop_px,
                     "target_px": round(tgt_px, 2),
                     "shares": shares,
                     "cost": round(shares * open_px, 2),
                     "risk_dollars": round(shares * risk_ps, 2),
                     "days_held": 0,
                     "buy_score": sig["buy_score"],
-                    "rr": sig["rr"],
+                    "rr": actual_rr,
                 }
             self.pending = []
 
@@ -683,6 +691,7 @@ def main() -> None:
 
     bull_hist: list[float] = []
     intercept_events: list[dict[str, Any]] = []
+    prev_dyn_lev = 0.5  # conservative initial cap before first snapshot close
 
     for dt in trading_dates:
         dt_str = dt.strftime("%Y-%m-%d")
@@ -709,11 +718,13 @@ def main() -> None:
         if tnx_v is not None and tnx_v > 20:
             tnx_v /= 10.0
         vix_v = float(vix_close.loc[dt]) if dt in vix_close.index else None
-        dyn_lev = compute_dynamic_leverage(bp, slope_3d, tnx_v, vix_v)
+        today_dyn_lev = compute_dynamic_leverage(bp, slope_3d, tnx_v, vix_v)
 
+        # Strictly causal: today's Open fills use prior day's close leverage cap
         acc_v1.step_day(dt, ohlcv, v1_sigs, max_lev=1.0)
-        acc_v2.step_day(dt, ohlcv, v2_sigs, max_lev=dyn_lev)
-        acc_v21.step_day(dt, ohlcv, v21_sigs, max_lev=dyn_lev)
+        acc_v2.step_day(dt, ohlcv, v2_sigs, max_lev=prev_dyn_lev)
+        acc_v21.step_day(dt, ohlcv, v21_sigs, max_lev=prev_dyn_lev)
+        prev_dyn_lev = today_dyn_lev
 
     cf_audit = simulate_counterfactual_intercepts(intercept_events, trading_dates, ohlcv)
 

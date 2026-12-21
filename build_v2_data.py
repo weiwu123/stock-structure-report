@@ -1042,7 +1042,9 @@ def main() -> None:
             }
         )
 
-    sectors_out.sort(key=lambda x: (-x["heat_score"], -(x["avg_rs5d"] or -999), x["name"]))
+    sectors_out.sort(
+        key=lambda x: (-x["heat_score"], -(x["avg_rs5d"] if x["avg_rs5d"] is not None else -999.0), x["name"])
+    )
 
     payload = {
         "schema_version": "v2-extras-1",

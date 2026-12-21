@@ -377,10 +377,12 @@ def run_variant_simulation(
     # Pending entries from previous day's signal -> execute at today's Open
     pending: list[tuple[str, dict[str, Any]]] = []
     blocked_count = 0
+    prev_lev = 1.0
 
     for dt in dates:
         dt_str = dt.strftime("%Y-%m-%d")
-        max_lev = lev_by_date.get(dt, 1.0) if cfg.use_dyn_leverage else 1.0
+        # Strictly causal: Open sizing uses prior day's close leverage, never today's close!
+        max_lev = prev_lev if cfg.use_dyn_leverage else 1.0
 
         # 1. Execute pending entries at today's Open
         if pending:
@@ -402,22 +404,25 @@ def run_variant_simulation(
                 if cfg.widen_atr_stop_mult is not None:
                     stop_px = min(stop_px, open_px - cfg.widen_atr_stop_mult * atr)
 
-                # Skip if already gapped below stop or above target
-                if open_px <= stop_px or open_px >= tgt_px:
+                # Skip if already gapped below stop or (when target-capped) above target
+                if open_px <= stop_px or (not cfg.trail_ma5 and open_px >= tgt_px):
+                    continue
+
+                risk_ps = open_px - stop_px
+                rr_init = (tgt_px - open_px) / risk_ps if risk_ps > 0 else 0.0
+                if cfg.filter_rr_low and (not cfg.trail_ma5) and rr_init < 1.0:
                     continue
 
                 # Recompute current equity for sizing
                 open_val = sum(
-                    p.shares * float(precomp[p.ticker].loc[dt, "Open"])
+                    p.shares * (float(precomp[p.ticker].loc[dt, "Open"]) if dt in precomp[p.ticker].index else p.entry_px)
                     for p in positions.values()
-                    if dt in precomp[p.ticker].index
                 )
                 cur_eq = cash + open_val
                 max_total_exposure = cur_eq * max_lev
                 avail_exposure = max(0.0, max_total_exposure - open_val)
                 max_single_amt = cur_eq * (max_pos_pct / 100.0)
 
-                risk_ps = open_px - stop_px
                 raw_shares = int(math.floor(risk_per_trade / risk_ps))
                 cap_shares = int(math.floor(min(max_single_amt, avail_exposure) / open_px))
                 shares = min(raw_shares, cap_shares)
@@ -436,7 +441,7 @@ def run_variant_simulation(
                     risk_dollars=shares * risk_ps,
                     days_held=0,
                     atr_mult=(open_px - stop_px) / atr if atr > 0 else 1.0,
-                    rr_init=(tgt_px - open_px) / risk_ps if risk_ps > 0 else 0.0,
+                    rr_init=rr_init,
                 )
             pending = []
 
@@ -525,6 +530,7 @@ def run_variant_simulation(
             else:
                 next_pending.append((ticker, sig))
         pending = next_pending
+        prev_lev = lev_by_date.get(dt, prev_lev)
 
     # Summary statistics
     final_eq = equity_curve[-1]["equity"] if equity_curve else equity_init
@@ -655,7 +661,7 @@ def main() -> None:
         ),
         VariantConfig(
             "v2_1_tuned",
-            "★ v2.1 優化版（1.2×ATR防洗＋5MA移停＋RS>0＋QQQ>20MA）",
+            "★ v2.2 趨勢移停版（1.2×ATR防洗＋5MA移停＋RS>0＋QQQ>20MA）",
             filter_daily_bear=True,
             filter_struct_broken=True,
             filter_hist_low=False,

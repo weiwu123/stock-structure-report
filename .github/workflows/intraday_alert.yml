@@ -2,11 +2,11 @@ name: Intraday V2.1 Price-Arrival Sentinel
 
 on:
   schedule:
-    # 覆蓋美股夏令 (21:30) 與冬令 (22:30) 開盤至台灣凌晨 02:59，每 15 分鐘巡檢一次。
-    # 腳本內會再以 America/New_York 時鐘精準判斷 09:40–15:55 ET 與美股休市日。
+    # 覆蓋美股夏令 (21:30–04:00) 與冬令 (22:30–05:00) 全盤，每 15 分鐘巡檢一次。
+    # 腳本內會再以 America/New_York 時鐘精準判斷 09:40–15:55 ET、提前收盤日與美股休市日。
     - cron: "*/15 21-23 * * 1-5"
       timezone: "Asia/Taipei"
-    - cron: "*/15 0-2 * * 2-6"
+    - cron: "*/15 0-5 * * 2-6"
       timezone: "Asia/Taipei"
   workflow_dispatch:
     inputs:
@@ -93,7 +93,7 @@ jobs:
           fi
 
       - name: Save daily alert cooldown state
-        if: always() && (inputs.mode != 'dry_run') && (inputs.mode != 'test_notify')
+        if: always() && (inputs.mode != 'dry_run') && (inputs.mode != 'test_notify') && hashFiles('.cache/intraday_alert_state.json') != ''
         uses: actions/cache/save@v4
         continue-on-error: true
         with:

@@ -101,10 +101,26 @@ def http_json(
         return json.loads(raw) if raw.strip() else {}
 
 
+NYSE_HALF_DAYS = {
+    "2026-11-27", "2026-12-24",
+    "2027-11-26", "2027-12-23",
+}
+
+
+def days_between_iso(from_iso: str, to_iso: str | None) -> int | None:
+    if not from_iso or not to_iso:
+        return None
+    try:
+        return (date.fromisoformat(str(to_iso)[:10]) - date.fromisoformat(str(from_iso)[:10])).days
+    except Exception:
+        return None
+
+
 def ny_session_gate(now_utc: datetime, extras: dict[str, Any], force: bool = False) -> tuple[bool, str, dict[str, Any]]:
     now_ny = now_utc.astimezone(TZ_NY)
     today_iso = now_ny.date().isoformat()
     mins = now_ny.hour * 60 + now_ny.minute
+    close_cutoff = 775 if today_iso in NYSE_HALF_DAYS else 955  # 12:55 ET on half-days, else 15:55 ET
     info = {
         "ny_time": now_ny.strftime("%Y-%m-%d %H:%M %Z"),
         "tw_time": now_utc.astimezone(TZ_TW).strftime("%Y-%m-%d %H:%M %Z"),
@@ -123,10 +139,10 @@ def ny_session_gate(now_utc: datetime, extras: dict[str, Any], force: bool = Fal
     }
     if today_iso in holidays:
         return False, f"US market holiday ({today_iso})", info
-    # Check 09:40 ET (580) to 15:55 ET (955) — wait 10 min after open to filter noise
+    # Check 09:40 ET (580) to 15:55 ET (or 12:55 ET on NYSE half-days)
     if mins < 580:
         return False, f"before RTH+10m window ({now_ny.strftime('%H:%M')} ET)", info
-    if mins > 955:
+    if mins > close_cutoff:
         return False, f"after RTH alert window ({now_ny.strftime('%H:%M')} ET)", info
     return True, "open_rth", info
 
@@ -314,8 +330,17 @@ def evaluate_candidates(
     e_syms = extras.get("symbols") or {}
 
     elapsed = int(sess_info["elapsed_rth_min"])
+    ny_today = sess_info["ny_date"]
     qqq_live = parse_live_quote("QQQ", snaps.get("QQQ"), bars_map.get("QQQ"), {}, elapsed, None)
     spy_live = parse_live_quote("SPY", snaps.get("SPY"), bars_map.get("SPY"), {}, elapsed, None)
+    upcoming_events: list[str] = []
+    for ev in ((extras.get("macro") or {}).get("events") or []):
+        d_left = days_between_iso(ny_today, ev.get("date"))
+        if d_left is None:
+            d_left = ev.get("days_away")
+        if d_left is not None and 0 <= int(d_left) <= 3:
+            upcoming_events.append(f"{ev['type']}({str(ev.get('date') or '')[5:]},D-{int(d_left)})")
+
     market_ctx = {
         "qqq_px": qqq_live["price"],
         "qqq_day_pct": qqq_live["day_pct"],
@@ -326,11 +351,7 @@ def evaluate_candidates(
         "macro_brent": ((extras.get("macro") or {}).get("brent") or {}).get("value"),
         "thermo_bull_pct": (extras.get("thermometer") or {}).get("latest_bull_pct"),
         "recommended_max_lev": (extras.get("thermometer") or {}).get("recommended_max_leverage"),
-        "upcoming_events": [
-            f"{ev['type']}({ev['date'][5:]},D-{ev['days_away']})"
-            for ev in ((extras.get("macro") or {}).get("events") or [])
-            if ev.get("days_away") is not None and 0 <= int(ev["days_away"]) <= 3
-        ],
+        "upcoming_events": upcoming_events,
     }
 
     buy_alerts: list[dict[str, Any]] = []
@@ -376,22 +397,19 @@ def evaluate_candidates(
         is_daily_bear = (boss1d == "bear") or (align1d == "三刀空排")
         is_struct_broken = bool(si.get("breakdown")) or (sup is not None and px < float(sup))
         is_long_plan = c_stop is not None and c_tgt is not None and float(c_tgt) > float(c_stop)
+        # Original plan stop for intraday breakdown detection (independent of px > c_stop)
+        plan_stop = float(c_stop) if is_long_plan else invalid
         raw_stop = float(c_stop) if (is_long_plan and float(c_stop) < px) else invalid
         tgt_px = float(c_tgt) if (is_long_plan and float(c_tgt) > float(c_stop)) else (float(res) if res else None)
 
-        size = compute_size(px, raw_stop, float(atr14) if atr14 else None)
-        eff_stop = size.get("stop_px") if size.get("valid") else raw_stop
-        live_rr = None
-        if tgt_px and raw_stop and px > raw_stop and tgt_px > px:
-            live_rr = round((tgt_px - px) / (px - raw_stop), 2)
-
         # Detect intraday stop break on previously clean bull_entry/turnaround_watch
+        prev_ref_px = float(di.get("price")) if di.get("price") is not None else px
         if (
             bucket in ("bull_entry", "turnaround_watch")
             and not is_daily_bear
-            and raw_stop is not None
-            and px < raw_stop
-            and (di.get("price") or px) >= raw_stop
+            and plan_stop is not None
+            and px < plan_stop
+            and prev_ref_px >= plan_stop
         ):
             stop_alerts.append(
                 {
@@ -399,13 +417,19 @@ def evaluate_candidates(
                     "tier": "STOP_ALERT",
                     "price": round(px, 2),
                     "day_pct": lq["day_pct"],
-                    "stop_px": round(raw_stop, 2),
+                    "stop_px": round(plan_stop, 2),
                     "bucket": bucket,
                     "sector": ex.get("sector") or "其他",
-                    "reason": f"盤中跌破關鍵防守 {raw_stop:.2f}（昨收 {di.get('price')}），避免盲接",
+                    "reason": f"盤中跌破關鍵防守 {plan_stop:.2f}（昨收 {di.get('price')}），避免盲接",
                 }
             )
             continue
+
+        size = compute_size(px, raw_stop, float(atr14) if atr14 else None)
+        eff_stop = size.get("stop_px") if size.get("valid") else raw_stop
+        live_rr = None
+        if tgt_px and eff_stop and px > eff_stop and tgt_px > px:
+            live_rr = round((tgt_px - px) / (px - eff_stop), 2)
 
         # Hard skip for buy confirmation
         if is_daily_bear or is_struct_broken:
@@ -416,7 +440,7 @@ def evaluate_candidates(
             continue
 
         # Price zone trigger check
-        in_dao_zone = (e_lo is not None and e_hi is not None) and (float(e_lo) * 0.996 <= px <= float(e_hi) * 1.006)
+        in_dao_zone = (e_lo is not None and e_hi is not None) and (float(e_lo) * 0.996 <= px <= float(e_hi) * 1.004)
         in_struct_zone = (sup is not None and buy_hi_s is not None) and (float(sup) <= px <= buy_hi_s)
         breakout_hit = (
             bucket == "turnaround_watch"
@@ -482,9 +506,11 @@ def evaluate_candidates(
                 warnings.append(f"歷史勝率偏低({'·'.join(lows)}, n={hist['n']})")
 
         earn = ex.get("earnings") or {}
-        earn_days = earn.get("days_away")
+        earn_days = days_between_iso(ny_today, earn.get("date"))
+        if earn_days is None:
+            earn_days = earn.get("days_away")
         if earn_days is not None and 0 <= int(earn_days) <= 7:
-            warnings.append(f"財報倒數 {earn_days} 天 ({earn.get('date')})")
+            warnings.append(f"財報倒數 {int(earn_days)} 天 ({earn.get('date')})")
 
         u10 = market_ctx["macro_us10y"]
         if u10 is not None and float(u10) >= 5.0:
@@ -554,23 +580,33 @@ def run_gemini_review(candidate: dict[str, Any], market_ctx: dict[str, Any]) -> 
     )
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(GEMINI_MODEL)}"
-        f":generateContent?key={urllib.parse.quote(GEMINI_API_KEY)}"
+        ":generateContent"
     )
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.2,
-            "maxOutputTokens": 220,
+            "maxOutputTokens": 256,
             "responseMimeType": "application/json",
+            "thinkingConfig": {"thinkingBudget": 0},
         },
     }
     try:
-        resp = http_json(url, method="POST", payload=payload, timeout=20)
-        text = (
-            (((resp.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [{}])[0].get("text")
-            or ""
-        ).strip()
-        # Strip accidental code fences if returned
+        resp = http_json(
+            url,
+            method="POST",
+            headers={"x-goog-api-key": GEMINI_API_KEY},
+            payload=payload,
+            timeout=20,
+        )
+        parts = (((resp.get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+        text = ""
+        for p in parts:
+            if isinstance(p, dict) and not p.get("thought") and p.get("text"):
+                text = str(p["text"]).strip()
+                break
+        if not text and parts and isinstance(parts[0], dict):
+            text = str(parts[0].get("text") or "").strip()
         if text.startswith("```"):
             text = text.strip("`").replace("json\n", "", 1).strip()
         obj = json.loads(text)
@@ -583,7 +619,7 @@ def run_gemini_review(candidate: dict[str, Any], market_ctx: dict[str, Any]) -> 
             "model": GEMINI_MODEL,
         }
     except Exception as exc:
-        print(f"[warn] Gemini review failed for {candidate['ticker']}: {exc}", file=sys.stderr)
+        print(f"[warn] Gemini review failed for {candidate['ticker']}: {type(exc).__name__}", file=sys.stderr)
         return None
 
 
@@ -787,7 +823,7 @@ def main() -> None:
             print(f"  [vetoed] {c['ticker']} already vetoed by Gemini today.")
             continue
 
-        if GEMINI_API_KEY:
+        if GEMINI_API_KEY and not args.dry_run:
             c["ai_review"] = run_gemini_review(c, market_ctx)
             if c["ai_review"] and c["ai_review"]["verdict"] == "SKIP" and GEMINI_VETO_ENABLED:
                 state["vetoed"][key] = {"time": sess_info["ny_time"], "reason": c["ai_review"]["reason"]}
