@@ -2,12 +2,10 @@ name: Intraday V2.1 Price-Arrival Sentinel
 
 on:
   schedule:
-    # 覆蓋美股夏令 (21:30–04:00) 與冬令 (22:30–05:00) 全盤，每 15 分鐘巡檢一次。
+    # GitHub Actions schedule 以 UTC 排程：13:00–21:59 UTC (Mon–Fri)
+    # 完整涵蓋美股夏令 (13:30–20:00 UTC) 與冬令 (14:30–21:00 UTC) 全盤；
     # 腳本內會再以 America/New_York 時鐘精準判斷 09:40–15:55 ET、提前收盤日與美股休市日。
-    - cron: "*/15 21-23 * * 1-5"
-      timezone: "Asia/Taipei"
-    - cron: "*/15 0-5 * * 2-6"
-      timezone: "Asia/Taipei"
+    - cron: "*/15 13-21 * * 1-5"
   workflow_dispatch:
     inputs:
       mode:

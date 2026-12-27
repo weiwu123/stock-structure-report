@@ -283,12 +283,13 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
 /* Risk ATR-Safe Toggle & Simulation Lab Panel */
 .risk-toggle{display:inline-flex;align-items:center;gap:4px;font-size:11.2px;color:#cbd5e1;cursor:pointer;padding:2px 7px;border-radius:6px;background:var(--p2);border:1px solid var(--l);white-space:nowrap}
 .risk-toggle input{accent-color:var(--g);margin:0}
+.risk-toggle.on{border-color:#26734d;background:rgba(14,42,29,0.55);color:#86efac}
 .sim-panel{margin-top:14px;background:var(--p);border:1px solid #2e4058;border-radius:11px;padding:10px 12px}
 .sim-panel summary{cursor:pointer;font-weight:800;font-size:13.5px;color:#c7e0ff;list-style:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .sim-panel summary::after{content:"展開 ▾";font-size:11.5px;font-weight:500;color:var(--m)}
 .sim-panel[open] summary::after{content:"收合 ▴"}
 .sim-body{margin-top:10px;display:flex;flex-direction:column;gap:10px}
-.sim-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sim-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}
 .sim-card{background:var(--p3);border:1px solid var(--l);border-radius:9px;padding:8px 10px;min-width:0}
 .sim-card.lead{border-color:#26734d;background:rgba(14,42,29,0.55)}
 .sim-card .stitle{font-size:11.5px;font-weight:750;color:#cbd5e1;margin-bottom:4px}
@@ -536,7 +537,10 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
 
   <div class="toolbar">
     <div id="filterPills" class="toolbar-pills"></div>
-    <div class="toolbar-search">
+    <div class="toolbar-search" style="flex-wrap:wrap">
+      <label id="lblStrongFilter" class="risk-toggle" title="選用濾網（預設關閉，不動 v2.1 原本顯示）：僅保留 5日相對強弱 RS5d > 0 且日 ATR ≤ 8% 的強勢低雜訊標的">
+        <input id="chkStrongFilter" type="checkbox"/> 🛡️ 強勢篩選 (RS&gt;0·ATR≤8%)
+      </label>
       <span id="fcount" class="fcount"></span>
       <input id="q" class="search-in" placeholder="搜尋代號或板塊 (如 MU / 半導體)" autocomplete="off"/>
     </div>
@@ -555,10 +559,10 @@ tr.row-stop td{background:rgba(255,107,107,0.08)}
   </div>
   <div id="mobileCards" class="m-list"><div class="muted" style="padding:12px">載入資料中…</div></div>
 
-  <!-- 6. V1 vs V2 vs V2.1 Paper-Trading & 1-Year Backtest Lab -->
+  <!-- 6. V1 ~ V2.2 Paper-Trading & 1-Year Backtest Lab -->
   <details id="simLab" class="sim-panel" open>
     <summary>
-      <span>🧪 V1 vs V2 vs V2.1 模擬對戰 ＆ 1年回測實驗室 <span id="simLabBadge" class="muted" style="font-weight:500;font-size:11.5px">($12,000 / $200 / 45%)</span></span>
+      <span>🧪 V1 ～ V2.2 模擬對戰 ＆ 1年回測實驗室 <span id="simLabBadge" class="muted" style="font-weight:500;font-size:11.5px">($12,000 / $200 / 45%)</span></span>
     </summary>
     <div id="simLabBody" class="sim-body"><div class="muted" style="font-size:12px">載入模擬倉與回測數據中…</div></div>
   </details>
@@ -604,6 +608,7 @@ let ACTIVE_MODE = localStorage.getItem(MODE_KEY) || "combined";
 if(!["combined","structure","daoshen"].includes(ACTIVE_MODE)) ACTIVE_MODE = "combined";
 let ACTIVE_FILTER = ACTIVE_MODE === "structure" ? "s_zone" : (ACTIVE_MODE === "daoshen" ? "focus" : "c_focus");
 let ACTIVE_SECTOR = "";
+let STRONG_FILTER = false;
 let PAUSED = false;
 let POLL_TIMER = null;
 let BARS_TIMER = null;
@@ -1638,12 +1643,17 @@ function render(){
 
   document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === ACTIVE_MODE));
 
-  // Apply sector pre-filter before counting filter pills if a sector is selected
+  // Apply sector pre-filter (and optional strong filter) before counting filter pills
   const sectorRows = ACTIVE_SECTOR ? allRows.filter(r => r.sectorId === ACTIVE_SECTOR) : allRows;
-  const filterFn = renderFilterBar(sectorRows);
+  const strongBase = STRONG_FILTER
+    ? sectorRows.filter(r => r.rs5d != null && r.rs5d > 0 && (r.atrPct == null || r.atrPct <= 8.0))
+    : sectorRows;
+  const lblStrong = document.getElementById("lblStrongFilter");
+  if(lblStrong) lblStrong.classList.toggle("on", STRONG_FILTER);
+  const filterFn = renderFilterBar(strongBase);
   const q = document.getElementById("q").value.trim().toUpperCase();
 
-  let list = sectorRows.filter(r => {
+  let list = strongBase.filter(r => {
     if(q && !r.ticker.includes(q) && !r.sectorName.toUpperCase().includes(q)) return false;
     return filterFn(r);
   });
@@ -1666,7 +1676,8 @@ function render(){
   }
 
   const secTag = ACTIVE_SECTOR ? ` · 板塊:${(EXTRAS?.sectors||[]).find(x=>x.id===ACTIVE_SECTOR)?.name||ACTIVE_SECTOR}` : "";
-  document.getElementById("fcount").textContent = `顯示 ${list.length}/${sectorRows.length}${secTag}`;
+  const strongTag = STRONG_FILTER ? " · 🛡️強勢篩選" : "";
+  document.getElementById("fcount").textContent = `顯示 ${list.length}/${strongBase.length}${secTag}${strongTag}`;
 
   const openDetails = new Set(
     Array.from(document.querySelectorAll("#mobileCards details[open]")).map(el => el.dataset.ticker)
@@ -1946,7 +1957,7 @@ function renderSimLab(){
   let html = "";
   if(PAPER){
     const w = PAPER.window || {};
-    const accs = [PAPER.v1, PAPER.v2, PAPER.v2_1].filter(Boolean);
+    const accs = [PAPER.v1, PAPER.v2, PAPER.v2_1, PAPER.v2_2].filter(Boolean);
     const leader = PAPER.comparison?.leader;
     badge.textContent = `($${(PAPER.params?.initial_equity||12000).toLocaleString()} / 風險$${PAPER.params?.risk_per_trade||200} / 上限${PAPER.params?.max_pos_pct||45}% · 模擬區間 ${w.start||""}~${w.end||""})`;
 
@@ -2084,6 +2095,11 @@ syncRiskInputs();
 document.getElementById("chkAtrSafe").addEventListener("change", () => {
   RISK.atrSafeStop = !!document.getElementById("chkAtrSafe").checked;
   saveRiskCfg(RISK);
+  render();
+});
+
+document.getElementById("chkStrongFilter").addEventListener("change", () => {
+  STRONG_FILTER = !!document.getElementById("chkStrongFilter").checked;
   render();
 });
 

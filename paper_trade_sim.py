@@ -678,12 +678,26 @@ def main() -> None:
 
     tnx_close = ohlcv["^TNX"]["Close"] if "^TNX" in ohlcv else pd.Series(dtype=float)
     vix_close = ohlcv["^VIX"]["Close"] if "^VIX" in ohlcv else pd.Series(dtype=float)
+    qqq_close = qqq_df["Close"]
+    qqq_ret5 = qqq_close / qqq_close.shift(5) - 1.0
+    qqq_ma20 = qqq_close.rolling(20).mean()
+    ret5_map: dict[str, pd.Series] = {}
+    for sym, df in ohlcv.items():
+        if df is not None and not df.empty and "Close" in df.columns:
+            ret5_map[sym] = df["Close"] / df["Close"].shift(5) - 1.0
 
     acc_v1 = PaperAccount("v1", "Portfolio V1（舊版共振・1.0x）", use_dyn_lev=False)
     acc_v2 = PaperAccount("v2", "Portfolio V2（真共振＋動態槓桿）", use_dyn_lev=True)
     acc_v21 = PaperAccount(
         "v2_1",
         "Portfolio V2.1（1.2×ATR防洗＋5MA移停＋去歷史硬擋）",
+        use_dyn_lev=True,
+        atr_stop_floor=1.2,
+        trail_ma5=True,
+    )
+    acc_v22 = PaperAccount(
+        "v2_2",
+        "Portfolio V2.2（強勢趨勢：RS>0＋QQQ>20MA＋ATR≤8%＋1.2×ATR＋5MA移停）",
         use_dyn_lev=True,
         atr_stop_floor=1.2,
         trail_ma5=True,
@@ -699,6 +713,15 @@ def main() -> None:
         v1_sigs: list[dict[str, Any]] = []
         v2_sigs: list[dict[str, Any]] = []
         v21_sigs: list[dict[str, Any]] = []
+        v22_sigs: list[dict[str, Any]] = []
+
+        qqq_above_ma20 = True
+        if dt in qqq_close.index and dt in qqq_ma20.index:
+            q_c = qqq_close.loc[dt]
+            q_m20 = qqq_ma20.loc[dt]
+            if pd.notna(q_c) and pd.notna(q_m20):
+                qqq_above_ma20 = bool(float(q_c) >= float(q_m20))
+        q_r5 = float(qqq_ret5.loc[dt]) if (dt in qqq_ret5.index and pd.notna(qqq_ret5.loc[dt])) else None
 
         if snap:
             bp, sigs = evaluate_snapshot_signals(snap["daoshen"], snap["structure"])
@@ -707,6 +730,17 @@ def main() -> None:
             v1_sigs = [s for s in sigs if s["v1_sync"]]
             v2_sigs = [s for s in sigs if s["v2_true_sync"]]
             v21_sigs = [s for s in sigs if s["v21_sync"]]
+            if qqq_above_ma20:
+                for s in v21_sigs:
+                    sym = s["ticker"]
+                    r5_s = ret5_map.get(sym)
+                    t_r5 = float(r5_s.loc[dt]) if (r5_s is not None and dt in r5_s.index and pd.notna(r5_s.loc[dt])) else None
+                    rs5d_ok = (t_r5 is not None and q_r5 is not None and (t_r5 - q_r5) > 0.0)
+                    atr1d = s.get("atr1d")
+                    sig_px = s.get("signal_px") or 0.0
+                    atr_pct_ok = True if (atr1d is None or sig_px <= 0) else ((atr1d / sig_px * 100.0) <= 8.0)
+                    if rs5d_ok and atr_pct_ok:
+                        v22_sigs.append(s)
             for s in sigs:
                 if s["v1_sync"] and not s["v2_true_sync"]:
                     intercept_events.append({**s, "signal_date": dt_str})
@@ -724,6 +758,7 @@ def main() -> None:
         acc_v1.step_day(dt, ohlcv, v1_sigs, max_lev=1.0)
         acc_v2.step_day(dt, ohlcv, v2_sigs, max_lev=prev_dyn_lev)
         acc_v21.step_day(dt, ohlcv, v21_sigs, max_lev=prev_dyn_lev)
+        acc_v22.step_day(dt, ohlcv, v22_sigs, max_lev=prev_dyn_lev)
         prev_dyn_lev = today_dyn_lev
 
     cf_audit = simulate_counterfactual_intercepts(intercept_events, trading_dates, ohlcv)
@@ -731,7 +766,8 @@ def main() -> None:
     s1 = acc_v1.summary()
     s2 = acc_v2.summary()
     s21 = acc_v21.summary()
-    leader_acc = max([s1, s2, s21], key=lambda x: x["equity"])
+    s22 = acc_v22.summary()
+    leader_acc = max([s1, s2, s21, s22], key=lambda x: x["equity"])
 
     payload = {
         "schema_version": "paper-trades-2",
@@ -752,11 +788,13 @@ def main() -> None:
         "comparison": {
             "v2_minus_v1_return_pct": round(s2["total_return_pct"] - s1["total_return_pct"], 2),
             "v21_minus_v1_return_pct": round(s21["total_return_pct"] - s1["total_return_pct"], 2),
+            "v22_minus_v1_return_pct": round(s22["total_return_pct"] - s1["total_return_pct"], 2),
             "leader": leader_acc["name"],
         },
         "v1": s1,
         "v2": s2,
         "v2_1": s21,
+        "v2_2": s22,
         "counterfactual_intercepts": cf_audit,
     }
 
@@ -766,6 +804,7 @@ def main() -> None:
         f"  V1  : eq=${s1['equity']:,.2f} ({s1['total_return_pct']:+.2f}%) | closed={s1['closed_trades']} open={s1['open_count']} MDD={s1['max_drawdown_pct']:.2f}%\n"
         f"  V2  : eq=${s2['equity']:,.2f} ({s2['total_return_pct']:+.2f}%) | closed={s2['closed_trades']} open={s2['open_count']} MDD={s2['max_drawdown_pct']:.2f}%\n"
         f"  V2.1: eq=${s21['equity']:,.2f} ({s21['total_return_pct']:+.2f}%) | closed={s21['closed_trades']} open={s21['open_count']} MDD={s21['max_drawdown_pct']:.2f}%\n"
+        f"  V2.2: eq=${s22['equity']:,.2f} ({s22['total_return_pct']:+.2f}%) | closed={s22['closed_trades']} open={s22['open_count']} MDD={s22['max_drawdown_pct']:.2f}%\n"
         f"  Intercepts: total={cf_audit['total_intercepted']} eval={cf_audit['evaluated_count']} "
         f"dodged={cf_audit['dodged_losers']} missed={cf_audit['missed_winners']} | {cf_audit['verdict']}"
     )

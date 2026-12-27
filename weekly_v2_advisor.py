@@ -70,7 +70,7 @@ def build_report() -> str:
     extras = load_json(EXTRAS_JSON)
 
     lines: list[str] = [
-        f"# 週報：V1 vs V2 vs V2.1 模擬對戰與調參建議（{now_tw} 台北）",
+        f"# 週報：V1 vs V2 vs V2.1 vs V2.2 模擬對戰與調參建議（{now_tw} 台北）",
         "",
         "> 本報告由 [`weekly_v2_advisor.py`](weekly_v2_advisor.py) 自動產生，**僅供檢討與調參參考，不會自動改動任何交易規則**。",
         "> 資金規格：**帳戶 `$12,000` ／ 單筆最大風險 `$200` ／ 單檔上限 `45%`**。所有既有 v1 檔案保持原封不動。",
@@ -87,7 +87,7 @@ def build_report() -> str:
             "|---|---:|---:|---:|---|---:|---|---|",
         ]
         leader = (paper.get("comparison") or {}).get("leader")
-        for key in ("v1", "v2", "v2_1"):
+        for key in ("v1", "v2", "v2_1", "v2_2"):
             a = paper.get(key)
             if not a:
                 continue
@@ -176,7 +176,7 @@ def build_report() -> str:
     # 3. Sample Size & Overfitting Guard + Actionable Tuning Recommendations
     lines += ["## 3. 自動診斷與調參建議", ""]
 
-    max_closed = max([(paper.get(k) or {}).get("closed_trades", 0) for k in ("v1", "v2", "v2_1")], default=0)
+    max_closed = max([(paper.get(k) or {}).get("closed_trades", 0) for k in ("v1", "v2", "v2_1", "v2_2")], default=0)
     tdays = p_win.get("trading_days", 0)
     if max_closed < 20 or tdays < 20:
         lines.append(

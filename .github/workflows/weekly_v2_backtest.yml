@@ -2,9 +2,8 @@ name: Weekly V1 vs V2 Backtest & Paper Audit
 
 on:
   schedule:
-    # 台灣每週六 10:00（美股週五收盤後）自動重跑 1 年滾動回測與模擬倉週結算
-    - cron: "0 10 * * 6"
-      timezone: "Asia/Taipei"
+    # 台灣每週六 10:00（= 02:00 UTC，美股週五收盤後）自動重跑 1 年滾動回測與模擬倉週結算
+    - cron: "0 2 * * 6"
   workflow_dispatch:
 
 concurrency:
