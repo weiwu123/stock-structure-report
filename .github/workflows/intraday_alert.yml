@@ -2,10 +2,11 @@ name: Intraday V2.1 Price-Arrival Sentinel
 
 on:
   schedule:
-    # GitHub Actions schedule 以 UTC 排程：13:00–21:59 UTC (Mon–Fri)
-    # 完整涵蓋美股夏令 (13:30–20:00 UTC) 與冬令 (14:30–21:00 UTC) 全盤；
-    # 腳本內會再以 America/New_York 時鐘精準判斷 09:40–15:55 ET、提前收盤日與美股休市日。
-    - cron: "*/15 13-21 * * 1-5"
+    # 離峰分鐘多重 UTC 排程（搭配腳本 --watch-minutes 150 每 10 分鐘連續巡檢）：
+    # 無論 GitHub Actions 排程延遲 0 分鐘或 4~5.5 小時，都能無縫接力完整覆蓋美股夏令/冬令 09:40–15:55 ET 全盤；
+    # 若在非開盤時段或休市日被喚醒，腳本會在 1 秒內自動跳過結束。
+    - cron: "7 9,11,13,15,17,19 * * 1-5"
+    - cron: "37 13,15,17,19 * * 1-5"
   workflow_dispatch:
     inputs:
       mode:
@@ -22,13 +23,13 @@ on:
         default: true
 
 concurrency:
-  group: intraday-v2-sentinel
+  group: intraday-v2-sentinel-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
   sentinel:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 170
     permissions:
       contents: read
 
@@ -75,6 +76,7 @@ jobs:
           ALERT_EQUITY: ${{ vars.ALERT_EQUITY || '12000' }}
           ALERT_RISK_USD: ${{ vars.ALERT_RISK_USD || '200' }}
           ALERT_MAX_POS_PCT: ${{ vars.ALERT_MAX_POS_PCT || '45' }}
+          EVENT_NAME: ${{ github.event_name }}
           INPUT_MODE: ${{ inputs.mode || 'live' }}
           INPUT_FORCE: ${{ inputs.force || 'false' }}
         run: |
@@ -87,6 +89,9 @@ jobs:
           else
             FLAGS=""
             if [ "$INPUT_FORCE" = "true" ]; then FLAGS="$FLAGS --force"; fi
+            if [ "$EVENT_NAME" = "schedule" ]; then
+              FLAGS="$FLAGS --watch-minutes 150 --interval-sec 600"
+            fi
             python intraday_sentinel.py $FLAGS
           fi
 

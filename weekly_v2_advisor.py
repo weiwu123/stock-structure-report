@@ -193,6 +193,7 @@ def build_report() -> str:
         v1 = by_name.get("v1_baseline")
         v2 = by_name.get("v2_current")
         v21 = by_name.get("v2_1_tuned")
+        v22 = by_name.get("v2_2_strong")
         no_lev = by_name.get("v2_no_dyn_lev")
         no_db = by_name.get("v2_no_daily_bear")
         no_hist = by_name.get("v2_no_hist_filter")
@@ -225,8 +226,13 @@ def build_report() -> str:
             )
         if v21 and v1:
             recs.append(
-                f"**v2.1 優化版對比 v1 舊版**：**{v21['total_return_pct']:+.2f}%** vs **{v1['total_return_pct']:+.2f}%**"
+                f"**v2.1 防洗移停版對比 v1 舊版**：**{v21['total_return_pct']:+.2f}%** vs **{v1['total_return_pct']:+.2f}%**"
                 f"（MDD {v21['max_drawdown_pct']:.1f}% vs {v1['max_drawdown_pct']:.1f}%，PF {v21['profit_factor']:.2f} vs {v1['profit_factor']:.2f}）。"
+            )
+        if v22 and v1:
+            recs.append(
+                f"**v2.2 強勢趨勢版對比 v1 舊版**：**{v22['total_return_pct']:+.2f}%** vs **{v1['total_return_pct']:+.2f}%**"
+                f"（MDD {v22['max_drawdown_pct']:.1f}% vs {v1['max_drawdown_pct']:.1f}%，PF {v22['profit_factor']:.2f} vs {v1['profit_factor']:.2f}）。"
             )
 
     for r in recs:

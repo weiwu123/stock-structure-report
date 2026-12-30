@@ -52,23 +52,28 @@ def load_watchlist() -> list[str]:
 
 
 def fetch_2y_ohlcv(tickers: list[str], use_cache: bool = True) -> dict[str, pd.DataFrame]:
+    all_syms = sorted(set(tickers) | {"QQQ", "^TNX", "^VIX"})
+    out: dict[str, pd.DataFrame] = {}
+
     if use_cache and TMP_CACHE.exists():
         age_sec = time.time() - TMP_CACHE.stat().st_mtime
         if age_sec < 6 * 3600:
             try:
                 import pickle
                 data = pickle.loads(TMP_CACHE.read_bytes())
-                if len(data) >= len(tickers) * 0.85:
-                    print(f"[bt] Loaded {len(data)} symbols from tmp cache.")
-                    return data
+                if isinstance(data, dict):
+                    out.update(data)
             except Exception:
                 pass
 
-    all_syms = sorted(set(tickers) | {"QQQ", "^TNX", "^VIX"})
-    out: dict[str, pd.DataFrame] = {}
+    to_fetch = [s for s in all_syms if s not in out]
+    if not to_fetch:
+        print(f"[bt] Loaded all {len(out)} symbols from tmp cache.")
+        return out
+
     chunk_size = 20
-    for i in range(0, len(all_syms), chunk_size):
-        chunk = all_syms[i : i + chunk_size]
+    for i in range(0, len(to_fetch), chunk_size):
+        chunk = to_fetch[i : i + chunk_size]
         for attempt in range(2):
             try:
                 df = yf.download(
@@ -77,7 +82,7 @@ def fetch_2y_ohlcv(tickers: list[str], use_cache: bool = True) -> dict[str, pd.D
                     interval="1d",
                     group_by="ticker",
                     auto_adjust=True,
-                    threads=4,
+                    threads=2,
                     progress=False,
                 )
                 multi = isinstance(df.columns, pd.MultiIndex)
@@ -95,16 +100,20 @@ def fetch_2y_ohlcv(tickers: list[str], use_cache: bool = True) -> dict[str, pd.D
 
     missing = [s for s in all_syms if s not in out]
     if missing:
+        time.sleep(1.2)
         for s in missing:
-            try:
-                h = yf.Ticker(s).history(period="2y", interval="1d", auto_adjust=True)
-                if h is not None and not h.empty:
-                    h = h.dropna(subset=["Open", "High", "Low", "Close"])
-                    if len(h) >= 60:
-                        h.index = pd.to_datetime(h.index).tz_localize(None)
-                        out[s] = h
-            except Exception:
-                pass
+            for attempt in range(3):
+                try:
+                    h = yf.Ticker(s).history(period="2y", interval="1d", auto_adjust=True)
+                    if h is not None and not h.empty:
+                        h = h.dropna(subset=["Open", "High", "Low", "Close"])
+                        if len(h) >= 60:
+                            h.index = pd.to_datetime(h.index).tz_localize(None)
+                            out[s] = h
+                        break
+                except Exception:
+                    pass
+                time.sleep(0.8 * (attempt + 1))
 
     print(f"[bt] Fetched 2y OHLCV for {len(out)}/{len(all_syms)} symbols.")
     try:
@@ -284,6 +293,7 @@ def compute_signal_on_bar(d: pd.DataFrame, idx: int) -> dict[str, Any] | None:
         "stop": round(c_stop, 4),
         "target": round(c_tgt, 4),
         "atr": round(atr, 4),
+        "atr_pct": round(atr / px * 100.0, 2) if px > 0 else 0.0,
         "atr_mult": round(atr_mult, 3),
         "rr": round(rr, 3),
         "buy_score": score,
@@ -354,6 +364,7 @@ class VariantConfig:
     widen_atr_stop_mult: float | None = None  # e.g. 1.0 or 1.2 -> widen stop to entry - N*ATR when <0.7*ATR
     filter_rs_pos: bool = False
     filter_qqq_ma20: bool = False
+    filter_atr_max_pct: float | None = None
     trail_ma5: bool = False
 
 
@@ -525,6 +536,8 @@ def run_variant_simulation(
                 blocked = True
             if cfg.filter_qqq_ma20 and not sig.get("qqq_above_ma20", True):
                 blocked = True
+            if cfg.filter_atr_max_pct is not None and sig.get("atr_pct", 0.0) > cfg.filter_atr_max_pct:
+                blocked = True
             if blocked:
                 blocked_count += 1
             else:
@@ -661,7 +674,18 @@ def main() -> None:
         ),
         VariantConfig(
             "v2_1_tuned",
-            "★ v2.2 趨勢移停版（1.2×ATR防洗＋5MA移停＋RS>0＋QQQ>20MA）",
+            "v2.1 防洗移停版（1.2×ATR防洗＋5MA移停＋去歷史硬擋）",
+            filter_daily_bear=True,
+            filter_struct_broken=True,
+            filter_hist_low=False,
+            filter_rr_low=True,
+            use_dyn_leverage=True,
+            widen_atr_stop_mult=1.2,
+            trail_ma5=True,
+        ),
+        VariantConfig(
+            "v2_2_strong",
+            "★ v2.2 強勢趨勢版（RS>0＋QQQ>20MA＋ATR≤8%＋1.2×ATR＋5MA移停）",
             filter_daily_bear=True,
             filter_struct_broken=True,
             filter_hist_low=False,
@@ -670,6 +694,7 @@ def main() -> None:
             widen_atr_stop_mult=1.2,
             filter_rs_pos=True,
             filter_qqq_ma20=True,
+            filter_atr_max_pct=8.0,
             trail_ma5=True,
         ),
         VariantConfig(

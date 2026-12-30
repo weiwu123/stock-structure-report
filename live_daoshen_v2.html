@@ -785,10 +785,20 @@ async function fetchAlpacaSnapshots(){
         feed = `Alpaca-${sess.zh}參考`;
       }
     }
-    const prevClose = Number(pdb.c) || STRUCT[sym]?.last_close || DAOSHEN?.symbols?.[sym]?.price || null;
+    let dbDate = null;
+    if(db.t){
+      try{
+        const dp = new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date(db.t));
+        dbDate = dp;
+      }catch(e){ dbDate = String(db.t).slice(0,10); }
+    }
+    const isTodayDb = !dbDate || dbDate === sess.dateStr;
+    const isUnrolledTradingDay = sess.code !== "CLOSED" && dbDate && dbDate < sess.dateStr;
+    const prevClose = (isUnrolledTradingDay ? Number(db.c) : Number(pdb.c)) || Number(pdb.c) || STRUCT[sym]?.last_close || DAOSHEN?.symbols?.[sym]?.price || null;
     const dayPct = (price && prevClose) ? ((price / prevClose) - 1) * 100 : null;
-    const dailyVol = Number.isFinite(Number(db.v)) && Number(db.v) > 0 ? Number(db.v) : null;
-    const prevDailyVol = Number.isFinite(Number(pdb.v)) && Number(pdb.v) > 0 ? Number(pdb.v) : null;
+    const dailyVol = (isTodayDb && Number.isFinite(Number(db.v)) && Number(db.v) > 0) ? Number(db.v) : null;
+    const rawPrevVol = isUnrolledTradingDay ? Number(db.v) : Number(pdb.v);
+    const prevDailyVol = Number.isFinite(rawPrevVol) && rawPrevVol > 0 ? rawPrevVol : null;
 
     recordPrice(sym, price, ts);
     LIVE[sym] = {
@@ -1066,7 +1076,7 @@ function evaluateStructure(ticker, s, l, m5, rq, rs, sess){
   return {
     hasStruct:true, now, cls, detail, prio, buyScore:score,
     buyLow, buyHigh, invalid, sup, res, ma20, ma200,
-    ds, dr, inZone, isBroken, nearRes, inFib, fibTag, rr,
+    ds, dr, inZone, isBroken, nearRes, inFib, fibTag, rr, origRR: rr,
     breakdown: !!s.breakdown, bb: s.bb_position || "", channel: s.channel || "", sug: s.suggestion || ""
   };
 }
@@ -1077,7 +1087,7 @@ function evaluateDaoshen(ticker, d, l, m5, rq, rs, sess){
     return {
       hasDao:false, bucket:"chop_wait", primaryTag:"—", sig:"無刀神資料", cls:"muted", act:"—",
       prio:0, trigger:false, inZone:false, boss60:"na", dual60:"mixed", boss1d:"na", align1d:"",
-      ma20:null, distMa20:null, distStop:null, liveRR:null, eLo:null, eHi:null, cIn:null, cStop:null, cTgt:null,
+      ma20:null, distMa20:null, distStop:null, liveRR:null, origRR:null, eLo:null, eHi:null, cIn:null, cStop:null, cTgt:null, cTgt2:null, swingTgt:null,
       entryText:"—", rrText:"—", div60:"", atr1d:null
     };
   }
@@ -1085,7 +1095,7 @@ function evaluateDaoshen(ticker, d, l, m5, rq, rs, sess){
   const isRth = sess.code === "RTH";
   const plan = d.plan || {}, m60 = d.m60 || {}, m1d = d.m1d || {};
   const ma20 = m60.ma20, eLo = plan.entry_low, eHi = plan.entry_high;
-  const cIn = plan.chart_entry, cStop = plan.chart_stop, cTgt = plan.chart_target;
+  const cIn = plan.chart_entry, cStop = plan.chart_stop, cTgt = plan.chart_target, cTgt2 = plan.target2 ?? null;
   const hardExit = plan.hard_exit || cStop;
   const relOk = (rq != null && rq >= 0) || (rs != null && rs >= 0);
   const momUp = m5 != null && m5 >= 0.12;
@@ -1097,6 +1107,7 @@ function evaluateDaoshen(ticker, d, l, m5, rq, rs, sess){
   if(px && cStop && cTgt && isLongPlan && px > cStop){
     liveRR = (cTgt - px) / (px - cStop);
   }
+  const origRR = liveRR;
   const inZone = (px != null && eLo != null && eHi != null) && (px >= eLo * 0.996 && px <= eHi * 1.004);
 
   let sig="觀察", cls="muted", act="等待", prio=20, trigger=false;
@@ -1149,7 +1160,7 @@ function evaluateDaoshen(ticker, d, l, m5, rq, rs, sess){
     hasDao:true, bucket:b, primaryTag:d.primary_tag||"", sig, cls, act, prio, trigger, inZone,
     boss60:m60.boss?.code||"na", dual60:m60.dual_slope?.code||"mixed",
     boss1d:m1d.boss?.code||"na", align1d:m1d.align||"",
-    ma20, distMa20, distStop, liveRR, isLongPlan, eLo, eHi, cIn, cStop, cTgt,
+    ma20, distMa20, distStop, liveRR, origRR, isLongPlan, eLo, eHi, cIn, cStop, cTgt, cTgt2, swingTgt: cTgt2 || cTgt,
     entryText:plan.entry_text||"—", rrText:plan.rr_text||"—", div60:d.div60?.text||"",
     atr1d: m1d.atr ?? null
   };
@@ -1183,7 +1194,7 @@ function evaluateV2(ticker){
   // Parsed historical stats (prefer v2_extras, fallback to live regex parse)
   const hist = ex?.hist || parseHistStatFallback(dRaw?.hist_stat);
 
-  // Sector & Extras + Position Sizing (computed before R:R check so 1.2x ATR widening is reflected in R:R!)
+  // Sector & Extras + Position Sizing (computed before R:R check so 1.2x ATR widening is reflected in swing R:R!)
   const sectorId = ex?.sector_id || (ticker === "VIX" ? "index_etf" : "other");
   const sectorName = ex?.sector || (ticker === "VIX" ? "恐慌指標" : "其他");
   const rs5d = ex?.rs5d_vs_qqq ?? null;
@@ -1195,13 +1206,21 @@ function evaluateV2(ticker){
     : ((dao.isLongPlan && dao.cStop && px && dao.cStop < px) ? dao.cStop : (st.invalid ?? dao.cStop));
   const pos = computePositionPlan(px, stopForSize, atr14, atrPct);
   const activeStop = (pos.valid && pos.effStop != null) ? pos.effStop : stopForSize;
+  const swingCands = [dao.cTgt, dao.cTgt2, st.res]
+    .filter(x => x != null && Number.isFinite(Number(x)) && (!dao.isLongPlan || dao.cStop == null || Number(x) > dao.cStop))
+    .map(Number);
+  const swingTgt = swingCands.length ? Math.max(...swingCands) : dao.cTgt;
+  dao.swingTgt = swingTgt;
   if(pos.widened && px && activeStop && px > activeStop){
-    if(dao.isLongPlan && dao.cTgt != null) dao.liveRR = (dao.cTgt - px) / (px - activeStop);
-    if(st.res != null) st.rr = (st.res - px) / (px - activeStop);
+    if(dao.isLongPlan && swingTgt != null) dao.liveRR = (swingTgt - px) / (px - activeStop);
+    if(st.res != null){
+      const stSwing = swingTgt != null ? Math.max(st.res, swingTgt) : st.res;
+      st.rr = (stSwing - px) / (px - activeStop);
+    }
   }
 
   // ---- v2.1 False Resonance & Trap Filter ----
-  // Hard blocks (downgrade ✨真共振): 日線空頭、結構跌破、R:R < 1.0 (uses active 1.2x ATR stop when enabled)
+  // Hard blocks (downgrade ✨真共振): 日線空頭、結構跌破、原60m R:R < 1.0 或 1.2xATR波段R:R(含標2) < 1.0
   // Soft warning (yellow badge, does NOT block): 歷史 3d/5d 勝率 < 45% (n>=8)
   const trapReasons = [];
   const histWarnings = [];
@@ -1224,10 +1243,13 @@ function evaluateV2(ticker){
       if(lowParts.length) histWarnings.push(`歷史${lowParts.join("·")}(n=${hist.n})`);
     }
 
-    // 4. Poor R:R < 1.0 (evaluated on active stop & long target)
+    // 4. Poor R:R < 1.0 (check original 60m plan R:R first, then post-widening swing R:R against Target 2 / resistance)
+    const origEffRR = dao.origRR != null ? dao.origRR : st.origRR;
     const effRR = dao.liveRR != null ? dao.liveRR : st.rr;
-    if(effRR != null && effRR < 1.0){
-      trapReasons.push(effRR <= 0 ? "已觸目標 R:R<1" : `R:R ${effRR.toFixed(2)}<1`);
+    if(origEffRR != null && origEffRR < 1.0){
+      trapReasons.push(origEffRR <= 0 ? "已觸目標 R:R<1" : `R:R ${origEffRR.toFixed(2)}<1`);
+    } else if(pos.widened && effRR != null && effRR < 1.0){
+      trapReasons.push(effRR <= 0 ? "已觸波段目標 R:R<1" : `防洗波段R:R ${effRR.toFixed(2)}<1`);
     }
   }
 
@@ -1796,7 +1818,7 @@ function render(){
       <td>${col4}</td>
       <td>${eCell}</td>
       <td class="num"><b class="bad">${fmt(d.cStop)}</b>${d.distStop!=null?`<div class="sig-sub">${fmtPct(d.distStop)}</div>`:""}</td>
-      <td class="num"><b class="warn">${fmt(d.cTgt)}</b><div class="sig-sub ${rrCls}">${esc(rrTxt)}</div></td>
+      <td class="num"><b class="warn">${fmt(d.cTgt)}</b>${(r.pos.widened && d.swingTgt && d.cTgt && d.swingTgt > d.cTgt * 1.005) ? `<div class="sig-sub muted">波段 ${fmt(d.swingTgt)}</div>` : ""}<div class="sig-sub ${rrCls}">${esc(rrTxt)}</div></td>
       <td>${posCellHtml(r)}</td>
       <td class="num">
         <div><span class="${pc(r.rs5d)}">RS5d ${fmtPct(r.rs5d,1)}</span></div>
@@ -1837,7 +1859,8 @@ function renderMobileCards(list, openDetails, mode){
     } else {
       const eRange = (d.eLo != null && d.eHi != null) ? `${fmtSmart(d.eLo)}–${fmtSmart(d.eHi)}` : (d.cIn != null ? fmtSmart(d.cIn) : "—");
       const stopTxt = d.cStop != null ? `${fmtSmart(d.cStop)}${d.distStop!=null?` (${fmtPct(d.distStop,0)})`:""}` : "—";
-      const tgtTxt = d.cTgt != null ? `${fmtSmart(d.cTgt)}${d.liveRR!=null?` 1:${d.liveRR.toFixed(1)}`:""}` : "—";
+      const effDispTgt = (p.widened && d.swingTgt && d.cTgt && d.swingTgt > d.cTgt * 1.005) ? `${fmtSmart(d.cTgt)}/${fmtSmart(d.swingTgt)}` : (d.cTgt != null ? fmtSmart(d.cTgt) : "—");
+      const tgtTxt = d.cTgt != null ? `${effDispTgt}${d.liveRR!=null?` 1:${d.liveRR.toFixed(1)}`:""}` : "—";
       pboxes = `
         <div class="m-pbox ${d.inZone?"hit":""}"><span>🟢 刀神買區${d.inZone?" ✓":""}</span><b class="${d.inZone?"good":""}">${esc(eRange)}</b></div>
         <div class="m-pbox"><span>🔴 停損防守</span><b class="bad">${esc(stopTxt)}</b></div>

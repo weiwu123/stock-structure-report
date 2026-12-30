@@ -71,7 +71,7 @@ def load_daily_snapshots_from_git() -> list[dict[str, Any]]:
 
     try:
         out = subprocess.check_output(
-            ["git", "log", "-n", "120", "--format=%H", "--", "daoshen_data.json"],
+            ["git", "log", "-n", "500", "--format=%H", "--", "daoshen_data.json"],
             cwd=str(ROOT),
             text=True,
             stderr=subprocess.DEVNULL,
@@ -216,6 +216,7 @@ def evaluate_snapshot_signals(d_obj: dict[str, Any], s_obj: dict[str, Any]) -> t
         d_px = float(di.get("price") or px_s)
         c_stop = float(plan["chart_stop"]) if plan.get("chart_stop") is not None else None
         c_tgt = float(plan["chart_target"]) if plan.get("chart_target") is not None else None
+        c_tgt2 = float(plan["target2"]) if plan.get("target2") is not None else None
         is_long_plan = (c_stop is not None and c_tgt is not None and c_tgt > c_stop)
         dao_bad = (bucket in ("bull_entry", "turnaround_watch")) and (c_stop is not None and d_px < c_stop)
         dao_bull = bucket in ("bull_entry", "turnaround_watch") and (not dao_bad)
@@ -261,6 +262,21 @@ def evaluate_snapshot_signals(d_obj: dict[str, Any], s_obj: dict[str, Any]) -> t
         if eff_rr is not None and eff_rr < 1.0:
             trap_reasons.append("已觸目標 R:R<1" if eff_rr <= 0 else f"R:R {eff_rr:.2f}<1")
 
+        # v2.1 parity: soft-warn (do not block) on "歷史...", block any hard trap, and require swing R:R >= 1.0 under 1.2x ATR stop
+        hard_traps = [r for r in trap_reasons if not r.startswith("歷史")]
+        swing_cands = [
+            float(x) for x in (c_tgt, c_tgt2, res, tgt_px)
+            if x is not None and (not is_long_plan or c_stop is None or float(x) > c_stop)
+        ]
+        swing_tgt = max(swing_cands) if swing_cands else tgt_px
+        eff_stop_12 = stop_px
+        widened_12 = False
+        if atr1d and atr1d > 0 and (d_px - stop_px) < 1.2 * atr1d:
+            eff_stop_12 = max(0.01, d_px - 1.2 * atr1d)
+            widened_12 = True
+        swing_rr_12 = ((swing_tgt - d_px) / (d_px - eff_stop_12)) if (d_px > eff_stop_12 and swing_tgt > d_px) else 0.0
+        v21_ok = (len(hard_traps) == 0) and ((not widened_12) or (swing_rr_12 >= 1.0))
+
         atr_mult = ((d_px - stop_px) / atr1d) if (atr1d and atr1d > 0 and d_px > stop_px) else None
 
         signals.append(
@@ -270,13 +286,15 @@ def evaluate_snapshot_signals(d_obj: dict[str, Any], s_obj: dict[str, Any]) -> t
                 "signal_px": round(d_px, 2),
                 "stop_px": round(stop_px, 2),
                 "target_px": round(tgt_px, 2),
+                "swing_target_px": round(swing_tgt, 2),
                 "atr1d": round(atr1d, 3) if atr1d is not None else None,
                 "buy_score": score,
                 "rr": round(eff_rr, 2) if eff_rr is not None else None,
+                "swing_rr": round(swing_rr_12, 2),
                 "atr_mult": round(atr_mult, 2) if atr_mult is not None else None,
                 "v1_sync": True,
                 "v2_true_sync": len(trap_reasons) == 0,
-                "v21_sync": all(not r.startswith("歷史") for r in trap_reasons),
+                "v21_sync": v21_ok,
                 "trap_reasons": trap_reasons,
             }
         )
@@ -284,31 +302,51 @@ def evaluate_snapshot_signals(d_obj: dict[str, Any], s_obj: dict[str, Any]) -> t
     return bull_pct, signals
 
 
-def fetch_recent_ohlcv(tickers: list[str], period: str = "2mo") -> dict[str, pd.DataFrame]:
-    tmp_cache = Path("/tmp/ssr_backtest_2y_ohlcv.pkl")
-    if tmp_cache.exists() and (time.time() - tmp_cache.stat().st_mtime) < 6 * 3600:
-        try:
-            import pickle
-            cached = pickle.loads(tmp_cache.read_bytes())
-            if isinstance(cached, dict) and len(cached) >= len(tickers) * 0.85 and "QQQ" in cached:
-                return cached
-        except Exception:
-            pass
-
+def fetch_recent_ohlcv(
+    tickers: list[str],
+    start_iso: str | None = None,
+    min_end_iso: str | None = None,
+) -> dict[str, pd.DataFrame]:
+    req_start = pd.Timestamp(start_iso) if start_iso else (pd.Timestamp.utcnow().tz_localize(None) - pd.Timedelta(days=90))
+    req_end = pd.Timestamp(min_end_iso) if min_end_iso else None
+    dl_start = req_start.strftime("%Y-%m-%d")
     syms = sorted(set(tickers) | {"QQQ", "^TNX", "^VIX"})
     out: dict[str, pd.DataFrame] = {}
+
+    for cache_path in (Path("/tmp/ssr_backtest_2y_ohlcv.pkl"), Path("/tmp/ssr_daily_3mo_ohlcv.pkl")):
+        if cache_path.exists() and (time.time() - cache_path.stat().st_mtime) < 6 * 3600:
+            try:
+                import pickle
+                cached = pickle.loads(cache_path.read_bytes())
+                if isinstance(cached, dict) and "QQQ" in cached:
+                    q_idx = cached["QQQ"].index
+                    covers_start = len(q_idx) > 0 and q_idx[0] <= (req_start + pd.Timedelta(days=7))
+                    covers_end = (req_end is None) or (len(q_idx) > 0 and q_idx[-1] >= req_end)
+                    if covers_start and covers_end:
+                        for s in syms:
+                            if s not in out and s in cached and cached[s] is not None and not cached[s].empty:
+                                df_s = cached[s]
+                                if all(col in df_s.columns for col in ("Open", "High", "Low", "Close")):
+                                    out[s] = df_s
+            except Exception:
+                pass
+
+    to_download = [s for s in syms if s not in out]
+    if not to_download:
+        return out
+
     chunk_size = 25
-    for i in range(0, len(syms), chunk_size):
-        chunk = syms[i : i + chunk_size]
+    for i in range(0, len(to_download), chunk_size):
+        chunk = to_download[i : i + chunk_size]
         for attempt in range(2):
             try:
                 df = yf.download(
                     tickers=chunk,
-                    period=period,
+                    start=dl_start,
                     interval="1d",
                     group_by="ticker",
                     auto_adjust=True,
-                    threads=4,
+                    threads=2,
                     progress=False,
                 )
                 multi = isinstance(df.columns, pd.MultiIndex)
@@ -324,15 +362,21 @@ def fetch_recent_ohlcv(tickers: list[str], period: str = "2mo") -> dict[str, pd.
                 time.sleep(1.0)
 
     missing = [s for s in syms if s not in out]
+    if missing:
+        time.sleep(1.2)
     for s in missing:
-        try:
-            h = yf.Ticker(s).history(period=period, interval="1d", auto_adjust=True)
-            if h is not None and not h.empty:
-                h = h.dropna(subset=["Open", "High", "Low", "Close"])
-                h.index = pd.to_datetime(h.index).tz_localize(None)
-                out[s] = h
-        except Exception:
-            pass
+        for attempt in range(3):
+            try:
+                h = yf.Ticker(s).history(start=dl_start, interval="1d", auto_adjust=True)
+                if h is not None and not h.empty:
+                    h = h.dropna(subset=["Open", "High", "Low", "Close"])
+                    if not h.empty:
+                        h.index = pd.to_datetime(h.index).tz_localize(None)
+                        out[s] = h
+                        break
+            except Exception:
+                pass
+            time.sleep(0.8 * (attempt + 1))
     return out
 
 
@@ -666,12 +710,17 @@ def main() -> None:
         all_tickers.update((snap["structure"].get("symbols") or {}).keys())
     all_tickers.discard("VIX")
 
-    ohlcv = fetch_recent_ohlcv(sorted(all_tickers), period="2mo")
+    start_date = pd.Timestamp(snapshots[0]["date"])
+    warmup_start_iso = (start_date - pd.Timedelta(days=50)).strftime("%Y-%m-%d")
+    ohlcv = fetch_recent_ohlcv(
+        sorted(all_tickers),
+        start_iso=warmup_start_iso,
+        min_end_iso=snapshots[-1]["date"],
+    )
     qqq_df = ohlcv.get("QQQ")
     if qqq_df is None or qqq_df.empty:
         raise RuntimeError("QQQ OHLCV unavailable for paper trade calendar.")
 
-    start_date = pd.Timestamp(snapshots[0]["date"])
     end_date = max(pd.Timestamp(snapshots[-1]["date"]), qqq_df.index[-1])
     trading_dates = [d for d in qqq_df.index if start_date <= d <= end_date]
     snap_by_date = {s["date"]: s for s in snapshots}

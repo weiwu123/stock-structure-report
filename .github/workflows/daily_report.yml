@@ -2,6 +2,10 @@ name: Daily Structure Report
 
 on:
   schedule:
+    # 提前離峰排程（UTC 17:22 / 19:22 / 21:22 Mon-Fri）：
+    # 抵銷 GitHub Actions 常態 4~5 小時排程佇列延遲，確保台灣清晨 07:00 前自動完成收盤日報；
+    # 若無延遲而提早觸發，report_pipeline.py 會以 NYSE 收盤時間閘門在 1 秒內安全跳過。
+    - cron: "22 17,19,21 * * 1-5"
     # 台灣週二至週六 08:05（美股週一至週五收盤後）。
     - cron: "5 8 * * 2-6"
       timezone: "Asia/Taipei"

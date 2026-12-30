@@ -26,6 +26,7 @@ import json
 import math
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -106,6 +107,13 @@ NYSE_HALF_DAYS = {
     "2027-11-26", "2027-12-23",
 }
 
+NYSE_HOLIDAYS_2026_2027 = {
+    "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25",
+    "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
+    "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31",
+    "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
+}
+
 
 def days_between_iso(from_iso: str, to_iso: str | None) -> int | None:
     if not from_iso or not to_iso:
@@ -121,23 +129,28 @@ def ny_session_gate(now_utc: datetime, extras: dict[str, Any], force: bool = Fal
     today_iso = now_ny.date().isoformat()
     mins = now_ny.hour * 60 + now_ny.minute
     close_cutoff = 775 if today_iso in NYSE_HALF_DAYS else 955  # 12:55 ET on half-days, else 15:55 ET
+    holidays = set(NYSE_HOLIDAYS_2026_2027) | {
+        ev.get("date")
+        for ev in ((extras.get("macro") or {}).get("events") or [])
+        if ev.get("type") == "HOLIDAY" and ev.get("date")
+    }
+    is_weekend = now_ny.weekday() >= 5
+    is_holiday = today_iso in holidays
     info = {
         "ny_time": now_ny.strftime("%Y-%m-%d %H:%M %Z"),
         "tw_time": now_utc.astimezone(TZ_TW).strftime("%Y-%m-%d %H:%M %Z"),
         "ny_date": today_iso,
         "mins": mins,
+        "close_cutoff": close_cutoff,
+        "is_trading_day": (not is_weekend) and (not is_holiday),
+        "mins_until_window": max(0, 580 - mins),
         "elapsed_rth_min": max(5, min(390, mins - 570)),
     }
     if force:
         return True, "forced", info
-    if now_ny.weekday() >= 5:
+    if is_weekend:
         return False, f"weekend ({now_ny.strftime('%a')})", info
-    holidays = {
-        ev.get("date")
-        for ev in ((extras.get("macro") or {}).get("events") or [])
-        if ev.get("type") == "HOLIDAY"
-    }
-    if today_iso in holidays:
+    if is_holiday:
         return False, f"US market holiday ({today_iso})", info
     # Check 09:40 ET (580) to 15:55 ET (or 12:55 ET on NYSE half-days)
     if mins < 580:
@@ -208,6 +221,29 @@ def fetch_alpaca_live(symbols: list[str]) -> tuple[dict[str, dict[str, Any]], di
     return snaps if isinstance(snaps, dict) else {}, bars_map
 
 
+def _ts_ny_date(iso_ts: Any) -> str | None:
+    if not iso_ts or not isinstance(iso_ts, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(iso_ts.replace("Z", "+00:00"))
+        return dt.astimezone(TZ_NY).date().isoformat()
+    except Exception:
+        return str(iso_ts)[:10] if len(str(iso_ts)) >= 10 else None
+
+
+def _is_rth_bar_today(iso_ts: Any, ny_today: str) -> bool:
+    if not iso_ts or not isinstance(iso_ts, str):
+        return False
+    try:
+        dt_ny = datetime.fromisoformat(iso_ts.replace("Z", "+00:00")).astimezone(TZ_NY)
+        if dt_ny.date().isoformat() != ny_today:
+            return False
+        mins = dt_ny.hour * 60 + dt_ny.minute
+        return 570 <= mins < 960
+    except Exception:
+        return True
+
+
 def parse_live_quote(
     sym: str,
     snap: dict[str, Any] | None,
@@ -215,6 +251,7 @@ def parse_live_quote(
     ex_item: dict[str, Any],
     elapsed_rth_min: int,
     fallback_px: float | None,
+    ny_today: str | None = None,
 ) -> dict[str, Any]:
     out: dict[str, Any] = {
         "price": fallback_px,
@@ -227,6 +264,7 @@ def parse_live_quote(
         "rvol": None,
         "rvol_live": False,
         "daily_vol": None,
+        "has_today_trade": False,
     }
     if not snap:
         return out
@@ -235,8 +273,15 @@ def parse_live_quote(
     db = snap.get("dailyBar") or {}
     pdb = snap.get("prevDailyBar") or {}
 
-    px = lt.get("p") or db.get("c") or fallback_px
-    prev_c = pdb.get("c")
+    lt_date = _ts_ny_date(lt.get("t"))
+    db_date = _ts_ny_date(db.get("t"))
+    is_today_db = (ny_today is None) or (db_date == ny_today)
+    has_today_trade = (ny_today is None) or (lt_date == ny_today) or (db_date == ny_today)
+    out["has_today_trade"] = has_today_trade
+
+    px = lt.get("p") or (db.get("c") if is_today_db else None) or fallback_px
+    # If dailyBar hasn't rolled to today yet, dailyBar.c IS the prior session's close!
+    prev_c = pdb.get("c") if is_today_db else (db.get("c") or pdb.get("c"))
     if px:
         px = float(px)
         out["price"] = px
@@ -246,8 +291,8 @@ def parse_live_quote(
         if px and prev_c > 0:
             out["day_pct"] = round((px / prev_c - 1.0) * 100.0, 2)
 
-    daily_vol = float(db.get("v") or 0)
-    prev_daily_vol = float(pdb.get("v") or 0)
+    daily_vol = float(db.get("v") or 0) if is_today_db else 0.0
+    prev_daily_vol = float(pdb.get("v") or 0) if is_today_db else float(db.get("v") or 0)
     out["daily_vol"] = daily_vol if daily_vol > 0 else None
 
     avg20 = ex_item.get("avg_vol_20d")
@@ -262,17 +307,18 @@ def parse_live_quote(
     elif last_vol and avg20 and float(avg20) > 0:
         out["rvol"] = round(float(last_vol) / float(avg20), 2)
 
-    # 5m & 15m momentum from 5Min bars
-    if bars and px and px > 0:
-        last_b = bars[-1]
+    # 5m & 15m momentum from today's RTH 5Min bars (exclude thin pre-market bars when ny_today is known)
+    eff_bars = [b for b in (bars or []) if _is_rth_bar_today(b.get("t"), ny_today)] if ny_today else (bars or [])
+    if eff_bars and px and px > 0:
+        last_b = eff_bars[-1]
         lo, lc = float(last_b.get("o") or px), float(last_b.get("c") or px)
         out["last_bar_green"] = lc >= lo
         out["last_bar_drop_pct"] = round((lc / lo - 1.0) * 100.0, 2) if lo > 0 else 0.0
-        ref5 = float(bars[-2].get("c") or 0) if len(bars) >= 2 else lo
+        ref5 = float(eff_bars[-2].get("c") or 0) if len(eff_bars) >= 2 else lo
         if ref5 > 0:
             out["m5_pct"] = round((px / ref5 - 1.0) * 100.0, 2)
-        ref15_idx = max(0, len(bars) - 4)
-        ref15 = float(bars[ref15_idx].get("c") or bars[ref15_idx].get("o") or 0)
+        ref15_idx = max(0, len(eff_bars) - 4)
+        ref15 = float(eff_bars[ref15_idx].get("c") or eff_bars[ref15_idx].get("o") or 0)
         if ref15 > 0:
             out["m15_pct"] = round((px / ref15 - 1.0) * 100.0, 2)
 
@@ -331,8 +377,9 @@ def evaluate_candidates(
 
     elapsed = int(sess_info["elapsed_rth_min"])
     ny_today = sess_info["ny_date"]
-    qqq_live = parse_live_quote("QQQ", snaps.get("QQQ"), bars_map.get("QQQ"), {}, elapsed, None)
-    spy_live = parse_live_quote("SPY", snaps.get("SPY"), bars_map.get("SPY"), {}, elapsed, None)
+    ny_check_date = None if dry_mock else ny_today
+    qqq_live = parse_live_quote("QQQ", snaps.get("QQQ"), bars_map.get("QQQ"), {}, elapsed, None, ny_check_date)
+    spy_live = parse_live_quote("SPY", snaps.get("SPY"), bars_map.get("SPY"), {}, elapsed, None, ny_check_date)
     upcoming_events: list[str] = []
     for ev in ((extras.get("macro") or {}).get("events") or []):
         d_left = days_between_iso(ny_today, ev.get("date"))
@@ -376,6 +423,7 @@ def evaluate_candidates(
         c_in = plan.get("chart_entry")
         c_stop = plan.get("chart_stop")
         c_tgt = plan.get("chart_target")
+        c_tgt2 = plan.get("target2")
 
         sup = si.get("support")
         res = si.get("resistance")
@@ -388,9 +436,15 @@ def evaluate_candidates(
         atr14 = ex.get("atr14") or m1d.get("atr")
 
         fallback_px = di.get("price") or si.get("price")
-        lq = parse_live_quote(t, snaps.get(t), bars_map.get(t), ex, elapsed, float(fallback_px) if fallback_px else None)
+        lq = parse_live_quote(
+            t, snaps.get(t), bars_map.get(t), ex, elapsed,
+            float(fallback_px) if fallback_px else None, ny_check_date
+        )
         px = lq["price"]
         if not px or px <= 0:
+            continue
+        if (not dry_mock) and (not lq["has_today_trade"]):
+            # Do not fire intraday alerts on tickers with zero trades today
             continue
 
         # Hard blocks (v2.1 parity)
@@ -401,6 +455,11 @@ def evaluate_candidates(
         plan_stop = float(c_stop) if is_long_plan else invalid
         raw_stop = float(c_stop) if (is_long_plan and float(c_stop) < px) else invalid
         tgt_px = float(c_tgt) if (is_long_plan and float(c_tgt) > float(c_stop)) else (float(res) if res else None)
+        swing_cands = [
+            float(x) for x in (c_tgt, c_tgt2, res)
+            if x is not None and (not is_long_plan or float(x) > float(c_stop))
+        ]
+        swing_tgt = max(swing_cands) if swing_cands else tgt_px
 
         # Detect intraday stop break on previously clean bull_entry/turnaround_watch
         prev_ref_px = float(di.get("price")) if di.get("price") is not None else px
@@ -425,14 +484,21 @@ def evaluate_candidates(
             )
             continue
 
+        orig_rr = None
+        if tgt_px and raw_stop and px > raw_stop and tgt_px > px:
+            orig_rr = round((tgt_px - px) / (px - raw_stop), 2)
+
         size = compute_size(px, raw_stop, float(atr14) if atr14 else None)
         eff_stop = size.get("stop_px") if size.get("valid") else raw_stop
+        eff_tgt_for_rr = swing_tgt if size.get("widened") else tgt_px
         live_rr = None
-        if tgt_px and eff_stop and px > eff_stop and tgt_px > px:
-            live_rr = round((tgt_px - px) / (px - eff_stop), 2)
+        if eff_tgt_for_rr and eff_stop and px > eff_stop and eff_tgt_for_rr > px:
+            live_rr = round((eff_tgt_for_rr - px) / (px - eff_stop), 2)
 
-        # Hard skip for buy confirmation
+        # Hard skip for buy confirmation (both original 60m R:R >= 1.0 and post-widening swing R:R >= 1.0)
         if is_daily_bear or is_struct_broken:
+            continue
+        if orig_rr is not None and orig_rr < 1.0:
             continue
         if live_rr is None or live_rr < 1.0:
             continue
@@ -543,6 +609,8 @@ def evaluate_candidates(
                 "support": sup,
                 "stop_px": size["stop_px"],
                 "target_px": round(tgt_px, 2) if tgt_px else None,
+                "swing_target_px": round(swing_tgt, 2) if swing_tgt else None,
+                "orig_rr": orig_rr,
                 "live_rr": live_rr,
                 "shares": size["shares"],
                 "amt": size["amt"],
@@ -644,11 +712,17 @@ def format_buy_message(c: dict[str, Any], market_ctx: dict[str, Any], sess_info:
     rv_txt = f"{c['rvol']:.1f}x" if c.get("rvol") is not None else "—"
     day_txt = f"{c['day_pct']:+.2f}%" if c.get("day_pct") is not None else "—"
     zone_txt = f"{c['entry_low']}–{c['entry_high']}" if (c.get("entry_low") and c.get("entry_high")) else str(c.get("support") or "—")
+    sw_tgt = c.get("swing_target_px")
+    tgt_txt = (
+        f"{c['target_px']} (波段{sw_tgt})"
+        if (sw_tgt and c.get("target_px") and float(sw_tgt) > float(c["target_px"]) * 1.005)
+        else str(c.get("target_px") or "—")
+    )
 
     lines = [
         f"{title} ({day_txt}) · {c['sector']} · {v_tag}",
         f"確認：5m {m5_txt} / 15m {m15_txt} · RVOL {rv_txt} · R:R 1:{c['live_rr']}",
-        f"買區：{zone_txt} ｜ 防守：{c['stop_px']} ｜ 目標：{c['target_px']}",
+        f"買區：{zone_txt} ｜ 防守：{c['stop_px']} ｜ 目標：{tgt_txt}",
         f"試算({int(ACCOUNT_EQUITY)}/{int(MAX_RISK_USD)}/{int(MAX_POS_PCT)}%)：{c['shares']}股 · ${int(c['amt']):,} ({c['pct']}%) · 風險${int(c['actual_risk'])}{' [上限]' if c.get('capped') else ''}",
     ]
     if market_ctx.get("qqq_day_pct") is not None:
@@ -742,6 +816,95 @@ def write_job_summary(md: str) -> None:
         pass
 
 
+def run_single_cycle(
+    daoshen: dict[str, Any],
+    struct_data: dict[str, Any],
+    extras: dict[str, Any],
+    sess_info: dict[str, Any],
+    state: dict[str, Any],
+    state_path: Path,
+    dry_run: bool,
+    mock_from_close: bool,
+    summary_lines: list[str],
+) -> int:
+    state["runs"] = int(state.get("runs", 0)) + 1
+    symbols = sorted(set((daoshen.get("symbols") or {}).keys()) | set((struct_data.get("symbols") or {}).keys()))
+    if mock_from_close:
+        snaps, bars_map = {}, {}
+        print("[sentinel] Using --mock-from-close mode (no live Alpaca calls).", flush=True)
+    else:
+        snaps, bars_map = fetch_alpaca_live(symbols)
+
+    buy_alerts, stop_alerts, market_ctx = evaluate_candidates(
+        daoshen, struct_data, extras, snaps, bars_map, sess_info, dry_mock=mock_from_close
+    )
+
+    channels_cfg = [
+        name
+        for name, enabled in (
+            ("telegram", bool(TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID)),
+            ("discord", bool(DISCORD_WEBHOOK_URL)),
+            ("ntfy", bool(NTFY_TOPIC)),
+        )
+        if enabled
+    ]
+    print(
+        f"[sentinel] {sess_info['ny_time']} | candidates: buy={len(buy_alerts)}, stop={len(stop_alerts)} "
+        f"| gemini={'ON (' + GEMINI_MODEL + ')' if GEMINI_API_KEY else 'OFF'} | channels={channels_cfg or ['NONE']}",
+        flush=True,
+    )
+    summary_lines.append(
+        f"- `{sess_info['ny_time']}` (`{sess_info['tw_time']}`): buy=**{len(buy_alerts)}**, stop=**{len(stop_alerts)}**, QQQ=`{market_ctx.get('qqq_day_pct')}%`"
+    )
+
+    sent_now = 0
+    for c in buy_alerts:
+        key = f"BUY:{c['ticker']}"
+        if key in state["sent"]:
+            print(f"  [cooldown] {c['ticker']} already alerted today.", flush=True)
+            continue
+        if key in state["vetoed"]:
+            print(f"  [vetoed] {c['ticker']} already vetoed by Gemini today.", flush=True)
+            continue
+
+        if GEMINI_API_KEY and not dry_run:
+            c["ai_review"] = run_gemini_review(c, market_ctx)
+            if c["ai_review"] and c["ai_review"]["verdict"] == "SKIP" and GEMINI_VETO_ENABLED:
+                state["vetoed"][key] = {"time": sess_info["ny_time"], "reason": c["ai_review"]["reason"]}
+                summary_lines.append(f"  - ⏭️ **{c['ticker']}** vetoed by Gemini: {c['ai_review']['reason']}")
+                print(f"  [gemini-skip] {c['ticker']}: {c['ai_review']['reason']}", flush=True)
+                continue
+
+        title, body = format_buy_message(c, market_ctx, sess_info)
+        print("---- ALERT ----\n" + body + "\n---------------", flush=True)
+        summary_lines.append(f"\n### {title}\n```\n{body}\n```")
+
+        if not dry_run:
+            delivered = send_notifications(title, body, priority="high")
+            if delivered:
+                state["sent"][key] = {"time": sess_info["ny_time"], "via": delivered, "price": c["price"]}
+                sent_now += 1
+            else:
+                print(f"  [warn] No channel delivered for {c['ticker']} (check secrets).", flush=True)
+
+    for s in stop_alerts:
+        key = f"STOP:{s['ticker']}"
+        if key in state["sent"]:
+            continue
+        title, body = format_stop_message(s, sess_info)
+        print("---- STOP ALERT ----\n" + body + "\n--------------------", flush=True)
+        summary_lines.append(f"\n### {title}\n```\n{body}\n```")
+        if not dry_run:
+            delivered = send_notifications(title, body, priority="high")
+            if delivered:
+                state["sent"][key] = {"time": sess_info["ny_time"], "via": delivered, "price": s["price"]}
+                sent_now += 1
+
+    if not dry_run:
+        save_state(state_path, state)
+    return sent_now
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -752,6 +915,9 @@ def main() -> None:
     ap.add_argument("--mock-from-close", action="store_true", help="Use close prices from JSONs instead of Alpaca API")
     ap.add_argument("--state-file", default=str(DEFAULT_STATE_FILE))
     ap.add_argument("--test-notify", action="store_true", help="Send a single connectivity test message to configured channels")
+    ap.add_argument("--watch-minutes", type=int, default=0, help="Keep polling during open RTH up to N minutes (absorbs CI cron queue lag)")
+    ap.add_argument("--interval-sec", type=int, default=600, help="Polling interval in seconds when --watch-minutes > 0")
+    ap.add_argument("--preopen-wait-minutes", type=int, default=95, help="If started within N minutes before 09:40 ET on a trading day, wait for open")
     args = ap.parse_args()
 
     now_utc = datetime.now(timezone.utc)
@@ -766,31 +932,40 @@ def main() -> None:
     struct_data = load_json(STRUCTURE_JSON)
     extras = load_json(EXTRAS_JSON)
 
-    ok, reason, sess_info = ny_session_gate(now_utc, extras, force=args.force or args.mock_from_close)
-    if not ok:
-        msg = f"[sentinel] Skip ({reason}) | NY={sess_info['ny_time']} | TW={sess_info['tw_time']}"
-        print(msg)
-        write_job_summary(f"Skipped: `{reason}` (`{sess_info['ny_time']}` / `{sess_info['tw_time']}`)")
+    if not args.mock_from_close and not (ALPACA_API_KEY and ALPACA_SECRET_KEY):
+        print("[sentinel] ALPACA keys missing; exiting cleanly without sending alerts.")
+        write_job_summary("Missing `ALPACA_API_KEY` / `ALPACA_SECRET_KEY`.")
         return
 
-    state_path = Path(args.state_file)
-    state = load_state(state_path, sess_info["ny_date"])
-    state["runs"] = int(state.get("runs", 0)) + 1
+    watch_min = max(0, int(args.watch_minutes))
+    interval_sec = max(60, int(args.interval_sec))
+    deadline = time.monotonic() + watch_min * 60
 
-    symbols = sorted(set((daoshen.get("symbols") or {}).keys()) | set((struct_data.get("symbols") or {}).keys()))
-    if args.mock_from_close or not (ALPACA_API_KEY and ALPACA_SECRET_KEY):
-        if not args.mock_from_close:
-            print("[sentinel] ALPACA keys missing; exiting cleanly without sending alerts.")
-            write_job_summary("Missing `ALPACA_API_KEY` / `ALPACA_SECRET_KEY`.")
+    ok, reason, sess_info = ny_session_gate(now_utc, extras, force=args.force or args.mock_from_close)
+    if not ok:
+        wait_m = int(sess_info.get("mins_until_window", 0))
+        can_standby = (
+            watch_min > 0
+            and bool(sess_info.get("is_trading_day"))
+            and 0 < wait_m <= max(0, int(args.preopen_wait_minutes))
+            and (time.monotonic() + wait_m * 60 + 60) < deadline
+        )
+        if can_standby:
+            print(
+                f"[sentinel] Pre-open standby ({sess_info['ny_time']}): waiting ~{wait_m}m for 09:40 ET RTH window...",
+                flush=True,
+            )
+            while time.monotonic() < deadline:
+                time.sleep(30)
+                now_utc = datetime.now(timezone.utc)
+                ok, reason, sess_info = ny_session_gate(now_utc, extras, force=False)
+                if ok or int(sess_info.get("mins", 0)) > int(sess_info.get("close_cutoff", 955)):
+                    break
+        if not ok:
+            msg = f"[sentinel] Skip ({reason}) | NY={sess_info['ny_time']} | TW={sess_info['tw_time']}"
+            print(msg)
+            write_job_summary(f"Skipped: `{reason}` (`{sess_info['ny_time']}` / `{sess_info['tw_time']}`)")
             return
-        snaps, bars_map = {}, {}
-        print("[sentinel] Using --mock-from-close mode (no live Alpaca calls).")
-    else:
-        snaps, bars_map = fetch_alpaca_live(symbols)
-
-    buy_alerts, stop_alerts, market_ctx = evaluate_candidates(
-        daoshen, struct_data, extras, snaps, bars_map, sess_info, dry_mock=args.mock_from_close
-    )
 
     channels_cfg = [
         name
@@ -801,65 +976,54 @@ def main() -> None:
         )
         if enabled
     ]
-    print(
-        f"[sentinel] {sess_info['ny_time']} | candidates: buy={len(buy_alerts)}, stop={len(stop_alerts)} "
-        f"| gemini={'ON (' + GEMINI_MODEL + ')' if GEMINI_API_KEY else 'OFF'} | channels={channels_cfg or ['NONE']}"
-    )
-
     summary_lines = [
-        f"## Intraday Sentinel (`{sess_info['tw_time']}` / `{sess_info['ny_time']}`)",
-        f"- Mode: `{'DRY-RUN' if args.dry_run else 'LIVE'}` · Gemini: `{'ON (' + GEMINI_MODEL + ')' if GEMINI_API_KEY else 'OFF'}` · Channels: `{', '.join(channels_cfg) if channels_cfg else 'NONE'}`",
-        f"- Qualified Buy: **{len(buy_alerts)}** · Stop Alerts: **{len(stop_alerts)}** · QQQ: `{market_ctx.get('qqq_day_pct')}%`",
+        f"## Intraday Sentinel (`{sess_info['ny_date']}`)",
+        f"- Mode: `{'DRY-RUN' if args.dry_run else 'LIVE'}` · Watch: `{watch_min}m` · Gemini: `{'ON (' + GEMINI_MODEL + ')' if GEMINI_API_KEY else 'OFF'}` · Channels: `{', '.join(channels_cfg) if channels_cfg else 'NONE'}`",
         "",
     ]
 
-    sent_now = 0
-    for c in buy_alerts:
-        key = f"BUY:{c['ticker']}"
-        if key in state["sent"]:
-            print(f"  [cooldown] {c['ticker']} already alerted today.")
-            continue
-        if key in state["vetoed"]:
-            print(f"  [vetoed] {c['ticker']} already vetoed by Gemini today.")
-            continue
+    state_path = Path(args.state_file)
+    state = load_state(state_path, sess_info["ny_date"])
+    total_sent = 0
+    cycles = 0
 
-        if GEMINI_API_KEY and not args.dry_run:
-            c["ai_review"] = run_gemini_review(c, market_ctx)
-            if c["ai_review"] and c["ai_review"]["verdict"] == "SKIP" and GEMINI_VETO_ENABLED:
-                state["vetoed"][key] = {"time": sess_info["ny_time"], "reason": c["ai_review"]["reason"]}
-                summary_lines.append(f"- ⏭️ **{c['ticker']}** vetoed by Gemini: {c['ai_review']['reason']}")
-                print(f"  [gemini-skip] {c['ticker']}: {c['ai_review']['reason']}")
-                continue
+    while True:
+        cycles += 1
+        try:
+            sent_now = run_single_cycle(
+                daoshen=daoshen,
+                struct_data=struct_data,
+                extras=extras,
+                sess_info=sess_info,
+                state=state,
+                state_path=state_path,
+                dry_run=args.dry_run,
+                mock_from_close=args.mock_from_close,
+                summary_lines=summary_lines,
+            )
+            total_sent += sent_now
+        except Exception as exc:
+            if watch_min <= 0:
+                raise
+            print(f"[warn] cycle {cycles} transient error ({type(exc).__name__}): {exc}", file=sys.stderr, flush=True)
 
-        title, body = format_buy_message(c, market_ctx, sess_info)
-        print("---- ALERT ----\n" + body + "\n---------------")
-        summary_lines.append(f"### {title}\n```\n{body}\n```")
+        if watch_min <= 0 or args.force or args.mock_from_close:
+            break
+        remaining = deadline - time.monotonic()
+        if remaining <= 60:
+            break
+        sleep_s = min(interval_sec, max(30, int(remaining)))
+        time.sleep(sleep_s)
+        now_utc = datetime.now(timezone.utc)
+        ok, reason, sess_info = ny_session_gate(now_utc, extras, force=False)
+        if not ok:
+            print(f"[sentinel] RTH window closed ({reason}); ending watch loop cleanly.", flush=True)
+            break
+        if state.get("ny_date") != sess_info["ny_date"]:
+            state = load_state(state_path, sess_info["ny_date"])
 
-        if not args.dry_run:
-            delivered = send_notifications(title, body, priority="high")
-            if delivered:
-                state["sent"][key] = {"time": sess_info["ny_time"], "via": delivered, "price": c["price"]}
-                sent_now += 1
-            else:
-                print(f"  [warn] No channel delivered for {c['ticker']} (check secrets).")
-
-    for s in stop_alerts:
-        key = f"STOP:{s['ticker']}"
-        if key in state["sent"]:
-            continue
-        title, body = format_stop_message(s, sess_info)
-        print("---- STOP ALERT ----\n" + body + "\n--------------------")
-        summary_lines.append(f"### {title}\n```\n{body}\n```")
-        if not args.dry_run:
-            delivered = send_notifications(title, body, priority="high")
-            if delivered:
-                state["sent"][key] = {"time": sess_info["ny_time"], "via": delivered, "price": s["price"]}
-                sent_now += 1
-
-    if not args.dry_run:
-        save_state(state_path, state)
     write_job_summary("\n".join(summary_lines))
-    print(f"[sentinel] Done. sent_now={sent_now}")
+    print(f"[sentinel] Done. cycles={cycles} total_sent={total_sent}", flush=True)
 
 
 if __name__ == "__main__":

@@ -529,13 +529,14 @@ def fetch_daily_ohlcv_map(symbols: list[str]) -> dict[str, pd.DataFrame]:
                     interval="1d",
                     group_by="ticker",
                     auto_adjust=True,
-                    threads=4,
+                    threads=2,
                     progress=False,
                 )
                 multi = isinstance(df.columns, pd.MultiIndex)
                 for sym in chunk:
                     sub = _extract_df_from_batch(df, sym, multi)
                     if sub is not None:
+                        sub.index = pd.to_datetime(sub.index).tz_localize(None)
                         out[sym] = sub
                 break
             except Exception as exc:
@@ -559,19 +560,34 @@ def fetch_daily_ohlcv_map(symbols: list[str]) -> dict[str, pd.DataFrame]:
             for sym in missing:
                 sub = _extract_df_from_batch(df, sym, multi)
                 if sub is not None:
+                    sub.index = pd.to_datetime(sub.index).tz_localize(None)
                     out[sym] = sub
         except Exception:
             pass
 
-    # Final individual fallback for any still-missing symbols (cap at 12 to keep runtime fast)
-    still_missing = [s for s in unique_syms if s not in out][:12]
+    # Final individual fallback for all still-missing symbols (with gentle backoff so burst limits reset)
+    still_missing = [s for s in unique_syms if s not in out]
+    if still_missing:
+        time.sleep(1.2)
     for sym in still_missing:
-        try:
-            h = yf.Ticker(sym).history(period="3mo", interval="1d", auto_adjust=True)
-            if h is not None and not h.empty:
-                out[sym] = h.dropna(subset=["Close"])
-        except Exception:
-            pass
+        for attempt in range(3):
+            try:
+                h = yf.Ticker(sym).history(period="3mo", interval="1d", auto_adjust=True)
+                if h is not None and not h.empty:
+                    sub = h.dropna(subset=["Close"])
+                    if len(sub) >= 2:
+                        sub.index = pd.to_datetime(sub.index).tz_localize(None)
+                        out[sym] = sub
+                        break
+            except Exception:
+                pass
+            time.sleep(0.8 * (attempt + 1))
+
+    try:
+        import pickle
+        Path("/tmp/ssr_daily_3mo_ohlcv.pkl").write_bytes(pickle.dumps(out))
+    except Exception:
+        pass
 
     return out
 
